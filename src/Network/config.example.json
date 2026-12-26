@@ -1,0 +1,32 @@
+{
+  "V2rayNDirectory": "C:\\Program Files\\v2rayN",
+  "ExecutablePath": "v2rayN.exe",
+  "GuiConfigPath": "guiConfigs\\guiNConfig.json",
+  "AdditionalMainPaths": [],
+  "TunNamePattern": "^(?:singbox|sing-box|mihomo|v2rayN)(?:[-_ ]?tun)?$",
+  "TunDescriptionPattern": "^(?:sing-box|mihomo|v2rayN|Wintun Userspace Tunnel)(?: Tunnel)?$",
+  "GuardMode": "ManualOnly",
+  "ClaudePaths": [],
+  "ClaudeNpmDirectory": "%APPDATA%\\npm\\node_modules\\@anthropic-ai\\claude-code",
+  "ProxyTargets": [
+    { "Url": "https://www.google.com/generate_204", "StatusPattern": "^204$" },
+    { "Url": "https://github.com/", "StatusPattern": "^2[0-9]{2}$" }
+  ],
+  "DirectTargets": [
+    { "Url": "https://www.qq.com/", "StatusPattern": "^[23][0-9]{2}$" },
+    { "Url": "https://www.baidu.com/", "StatusPattern": "^[23][0-9]{2}$" }
+  ],
+  "ConnectTimeoutSeconds": 4,
+  "ProbeTimeoutSeconds": 10,
+  "RecoveryAttempts": 2,
+  "RecoveryDelaySeconds": 3,
+  "ClientExitSeconds": 10,
+  "AllowWifiRestart": false,
+  "WifiAdapterAllowList": [],
+  "WatchIntervalSeconds": 5,
+  "WatchHealthSeconds": 60,
+  "WatchBackoffSeconds": 15,
+  "WatchMaxBackoffSeconds": 300,
+  "WatchChildTimeoutSeconds": 90,
+  "WorkerTimeoutSeconds": 90
+}

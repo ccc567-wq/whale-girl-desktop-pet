@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>v2rayN 网络控制面板</title>
+<style>
+:root{color-scheme:dark;--base:#0B1120;--card:#121d2d;--line:#253547;--muted:#9babbe;--mint:#77e0c8;--text:#e5edf5;font:14px 'Segoe UI','Microsoft YaHei UI',sans-serif;color:var(--text)}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 90% 18%,#13302f70,transparent 43%),var(--base);height:100vh;display:flex;flex-direction:column}header{height:44px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding-left:18px;color:#b8c8d6;user-select:none}.mark{width:23px;height:23px;fill:none;stroke:var(--mint);stroke-width:2}.title{flex:1;font-size:12px;letter-spacing:.05em}button{color:inherit;font:inherit;border:1px solid #344657;border-radius:9px;background:#182535;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}button:hover{background:#223345;border-color:#526779}button:active{transform:translateY(1px)}button:focus-visible{outline:2px solid var(--mint);outline-offset:2px}button:disabled{opacity:.5;cursor:wait}.window{width:43px;height:100%;border:0;border-radius:0;background:transparent;font-size:18px}.window:last-child:hover{background:#982f40}main{overflow:auto;padding:23px clamp(16px,4vw,40px) 26px;scrollbar-width:thin}.hero{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}h1{font-size:26px;letter-spacing:.02em;margin:6px 0}h2{font-size:14px;margin:0}p{margin:5px 0;color:var(--muted);line-height:1.5}.signal{display:inline-flex;align-items:center;gap:7px;color:var(--mint);font:11px Consolas,monospace;letter-spacing:.11em}.dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px #69d7b916;animation:pulse 3s infinite}body.hidden .dot{animation-play-state:paused}@keyframes pulse{50%{box-shadow:0 0 0 7px #69d7b900}}.actions{display:flex;gap:8px}.actions button{padding:9px 14px;white-space:nowrap}.primary{background:linear-gradient(110deg,#9aead3,#61cdbb);color:#0b2928;font-weight:650;border-color:transparent}.primary:hover{background:#9debd8}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric,.section{border:1px solid var(--line);border-radius:13px;background:linear-gradient(135deg,#192737df,#101b2be6);backdrop-filter:blur(12px)}.metric{padding:13px 17px;display:grid;grid-template-columns:1fr auto;gap:4px}.label,.note{font-size:12px;color:var(--muted)}.metric strong{font-size:17px;font-weight:600;overflow-wrap:anywhere}.note{grid-column:1 / -1}.metric svg{color:#77c9bb;grid-column:2;grid-row:1 / 3;width:24px;height:24px;align-self:center}.section{padding:13px 16px;margin-top:11px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.seg,.tools{display:flex;gap:5px}.seg{padding:3px;background:#0c1522;border-radius:9px}.seg button{border:0;background:transparent;padding:6px 11px;color:var(--muted);font-size:12px}.seg button[aria-pressed=true]{background:#213c3c;color:#a1f1db}.tools{margin-top:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.tools button{display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 4px;font-size:13px}svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}.switch{flex-shrink:0;height:24px;width:44px;padding:2px;border-radius:30px}.switch:before{display:block;content:'';height:16px;width:16px;background:#c5d0d8;border-radius:50%;transition:transform .2s}.switch[aria-checked=true]{background:#317667}.switch[aria-checked=true]:before{transform:translateX(19px);background:#a4f5db}pre{font:12px/1.65 Consolas,'Microsoft YaHei UI',monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;height:90px;padding:9px 11px;background:#0a111c;color:#a4c6ca;border-radius:7px;margin:10px 0 0}#feedback{color:#a5dde0;font-size:12px;white-space:pre-wrap}#feedback:empty{display:none}dialog{width:min(430px,90vw);background:#162333;border:1px solid #3c555e;border-radius:17px;color:var(--text);padding:22px;box-shadow:0 20px 100px #0008}dialog::backdrop{background:#050912b8;backdrop-filter:blur(5px)}dialog .actions{justify-content:flex-end;margin-top:18px}dialog ul{line-height:1.7;padding-left:20px;max-height:35vh;overflow:auto}@media(max-width:650px){.hero,.policy{align-items:flex-start;flex-direction:column}.tools{grid-template-columns:1fr 1fr}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+body{background:linear-gradient(146deg,#111e30,#0b1221 62%);font-family:"Microsoft YaHei UI",sans-serif}
+header{height:40px;gap:5px;background:#0b1321;border-color:#ffffff0d}
+.title{margin-left:5px;font-size:13px}
+main{padding:20px clamp(16px,4vw,32px) 12px;flex:1}
+.overview{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.eyebrow{color:#afc1d6;font-size:12px;display:flex;align-items:center;gap:10px;padding-left:4px}
+.dot{background:var(--mint)}
+h1{font-size:24px;font-weight:600;line-height:34px;margin:4px 0 0}
+#summary,#scope,#feedback{font-size:12px;line-height:19px;overflow-wrap:anywhere}
+#summary{margin:2px 0 14px}
+#feedback{margin:8px 0 2px}
+#feedback[data-error=true]{color:#ffb39d}
+#scope{margin:11px 0 0;color:#9eb1c8}
+.refresh{display:flex;align-items:center;gap:6px;padding:8px 12px;font-size:12px;border-radius:20px;background:#ffffff05}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mode{--accent:#79e7ca;--tint:#123b39;position:relative;text-align:left;min-width:0;overflow:hidden;padding:16px;border:1px solid #34475d;border-radius:15px;background:linear-gradient(120deg,#1a2b41,#142134);transition:.16s}
+.mode[data-cmd=repair]{--accent:#98c6ff;--tint:#1a3559}
+.mode:hover:enabled{border-color:var(--accent);background:var(--tint)}
+.mode[aria-pressed=true]{background:linear-gradient(115deg,var(--tint),#142335);border-color:var(--accent)}
+.mode strong,.mode small{display:block}
+.mode strong{font-size:19px;font-weight:600;margin:13px 0 5px}
+.mode small{color:#b4c4d7;font-size:12px;line-height:18px}
+.mode svg{width:29px;height:29px;color:var(--accent);stroke-width:1.55}
+.mode span{position:absolute;right:14px;top:18px;font-size:12px;color:var(--accent)}
+.mode[aria-pressed=true] span{padding:3px 8px;background:#ffffff10;border-radius:6px;top:14px}
+details{border-top:1px solid #ffffff18;margin-top:15px}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;color:#c4d1e3;font-size:13px;padding:13px 0}
+summary:after{content:'⌄';margin-left:auto;font-size:18px;line-height:12px}
+details[open] summary:after{transform:rotate(180deg)}
+details[open]{padding-bottom:10px}
+.metric strong{font-size:15px}
+.note{overflow-wrap:anywhere}
+@media(max-width:485px){.mode{padding:13px}.mode strong{font-size:17px}.seg button{padding:6px}.mode small{font-size:11px}}
+</style>
+<header id="bar"><svg class="mark" viewBox="0 0 24 24"><path d="M2 7l5 10 5-10 5 10 5-10"/></svg><span class="title">网络维护　·　v2rayN</span><button class="window" data-cmd="min" aria-label="最小化">−</button><button class="window" data-cmd="close" aria-label="关闭">×</button></header>
+<main>
+<div class="overview">
+ <div><div class="eyebrow"><i class="dot"></i>当前线路</div><h1 id="signal" aria-live="polite">正在检测…</h1></div>
+ <button class="refresh" data-cmd="diagnose"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5 M4 14a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/></svg>重新检测</button>
+</div>
+<p id="summary" role="status">正在检查本机代理和网络连接</p>
+<div class="modes">
+ <button class="mode" data-cmd="direct" aria-pressed="false">
+  <svg viewBox="0 0 24 24"><path d="M2 10 12 2l10 8M5 8v12h14V8M10 20v-7h4v7"/></svg>
+  <span>切换 ↗</span><strong>国内直连</strong><small>使用本地网络出口</small>
+ </button>
+ <button class="mode" data-cmd="repair" aria-pressed="false">
+  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>
+  <span>切换 ↗</span><strong>国外代理</strong><small>使用 v2rayN 当前节点</small>
+ </button>
+</div>
+<p id="feedback" role="status"></p>
+<p id="scope">出口地区取决于本地网络和节点的分流规则。</p>
+<details><summary>网络维护与日志</summary>
+<section class="section"><h2>减少管理员确认</h2><p class="label">如果只需要浏览器等应用切换，在 v2rayN 中关闭 TUN，选择「自动配置系统代理」，保持客户端运行，再点「重新检测」。防火墙或网卡变更仍需授权。</p></section>
+<div class="metrics" id="metrics"></div>
+<section class="section row policy"><h2>防直连护栏</h2><div class="seg" aria-label="护栏策略"><button data-cmd="guard/FirewallAndConfirmOnInterrupt">防火墙＋确认</button><button data-cmd="guard/FirewallOnly">仅防火墙</button><button data-cmd="guard/ManualOnly">手动</button></div></section>
+<section class="section"><h2>网络工具</h2><div class="tools" id="tools"></div></section>
+<section class="section row"><div><h2>自动守护</h2><p class="label" id="watchInfo">登录时启动，检测链路变化与代理退出</p></div><button class="switch" id="watch" role="switch" aria-label="自动守护偏好" aria-describedby="watchInfo" aria-checked="false"></button></section>
+<section class="section"><div class="row"><h2>运行日志</h2><span class="label" id="time"></span></div><pre id="logs">正在读取日志…</pre></section></details></main>
+<dialog id="confirm"><h2>关闭敏感客户端？</h2><p>此次切换会中断代理连接。确认后将关闭以下进程，请先保存工作。</p><ul></ul><div class="actions"><button data-cmd="no" autofocus>取消切换</button><button class="primary" data-cmd="yes">确认关闭并继续</button></div></dialog>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),post=s=>window.ipc.postMessage(s);
+const shapes={port:'M3 8h18v11H3z M7 12h2m3 0h2',route:'M4 17h5l6-10h5 M16 4l4 3-3 4',tun:'M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z',proxy:'M4 6h16v10H4z M9 20h6m-3-4v4',probe:'M2 12h5l3-7 4 14 3-7h5',export:'M12 3v12m-5-5 5 5 5-5 M4 16v4h16v-4',sync:'M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5 M4 14a8 8 0 0 0 14 4l3-3m0 5v-5h-5',clean:'M4 6h16 M9 6V3h6v3 M7 6l1 15h8l1-15'};
+function icon(n){return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+shapes[n]+'"/></svg>'}
+for(const [key,label] of [['port','代理监听'],['route','路由出口'],['tun','TUN 网卡'],['proxy','系统代理']]){
+ const tile=document.createElement('div');tile.className='metric';tile.id=key;tile.innerHTML='<span class="label">'+label+'</span>'+icon(key)+'<strong>读取中</strong><span class="note">—</span>';$('#metrics').append(tile)}
+for(const [key,cmd,label] of [['probe','diagnose','连通诊断'],['export','export-snapshot','导出诊断'],['sync','sync-guard','同步护栏'],['clean','clean-guard','清理护栏']]){
+ const b=document.createElement('button');b.dataset.cmd=cmd;b.innerHTML=icon(key)+label;$('#tools').append(b)}
+document.addEventListener('visibilitychange',()=>document.body.classList.toggle('hidden',document.hidden));
+let watch=false;
+function selectMode(cmd){
+ for(const b of document.querySelectorAll('.mode')){
+  const active=cmd===b.dataset.cmd;
+  b.setAttribute('aria-pressed',String(active));
+  b.querySelector('span').textContent=active?'✓ 当前':'切换 ↗';
+ }
+}
+function showMode(cmd,label,detail){
+ selectMode(cmd);
+ $('#signal').textContent=label;
+ $('#summary').textContent=detail;
+}
+function watchSummary(d){
+ const s=d.State, intent=({Proxy:'代理',Direct:'直连'})[s.DesiredMode]||'未设置';
+ const signal=d.WatchSignal===true?'检测到守护互斥量，版本未知':d.WatchSignal===false?'未检测到守护实例':'实例未知';
+ const eligible=!s.WatchEnabled?'守护偏好已关':s.DesiredMode!=='Proxy'?'当前意图不启用修复':'允许监测，修复仍需复核';
+ return ['期望'+intent,eligible,d.Registration,signal].join(' · ');
+}
+function lock(v){document.querySelectorAll('main button, [data-cmd=close]').forEach(b=>b.disabled=v)}
+function metric(id,value,note){const t=$('#'+id);t.querySelector('strong').textContent=value;t.querySelector('.note').textContent=note}
+window.updatePanel=v=>{
+ if('logs' in v){const box=$('#logs');if(box.textContent!==v.logs){const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<8;box.textContent=v.logs||'暂无运行日志';if(atEnd)box.scrollTop=box.scrollHeight}return}
+ if(v.confirm){const ul=$('dialog ul');ul.replaceChildren();for(const p of v.confirm){const li=document.createElement('li');li.textContent=p.Name+'  ·  PID '+p.Pid;ul.append(li)}$('#confirm').showModal();return}
+ if(v.preview)return;
+ if(v.busy){
+  lock(true);
+  if(['repair','direct','diagnose'].includes(v.action)){
+   showMode('',({repair:'正在连接国外代理…',direct:'正在切回国内直连…',diagnose:'正在检测…'})[v.action],
+    v.action==='diagnose'?'正在检查路由和 HTTPS 连通性':'正在检查线路，完成验证后会更新状态。');
+  }
+  $('#feedback').dataset.error='false';
+  $('#feedback').textContent=['repair','direct','diagnose'].includes(v.action)?'':'正在执行维护操作…';return
+ }
+ if(!v.partial){lock(false);if($('#confirm').open)$('#confirm').close()}
+ const d=v.diagnostics;if(d){
+ const verdict=({ProxyHealthy:'repair',DirectHealthy:'direct'})[d.ObservedState];
+ const title=({ProxyHealthy:'国外代理',DirectHealthy:'国内直连',ProxyDegraded:'代理连接异常',ExternalProxyConflict:'发现其他代理',Unknown:'线路待验证'})[d.ObservedState];
+ showMode(verdict,title,d.Summary);
+ $('#scope').textContent=d.SystemOnly?'系统代理模式 · 仅影响遵循系统代理的应用，出口地区取决于节点及分流规则。':
+ d.EnableTun?'TUN 模式 · 切换可能需要管理员确认，出口地区取决于节点及分流规则。':'出口地区取决于本地网络和节点的分流规则。';
+ metric('port',d.EffectivePort?'端口 '+d.EffectivePort:'未知',d.ListenerCount+' 个监听端点');metric('route',d.RouteToForeign||'未知','国内出口 · '+(d.RouteToDomestic||'未知'));
+ const a=d.Tun;metric('tun',a?a.Name:'未发现',a?a.Status+' · '+a.Description:'无匹配接口');metric('proxy',d.WinInet.AutoConfigURL?'PAC':d.WinInet.ProxyEnable?'已启用':'已关闭',d.WinInet.ProxyServer||'未配置代理地址');
+ document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cmd==='guard/'+d.State.GuardMode)));watch=d.State.WatchEnabled;$('#watch').setAttribute('aria-checked',String(watch));$('#watchInfo').textContent=watchSummary(d);$('#time').textContent=new Date(d.Timestamp).toLocaleTimeString();
+ }
+ if(v.partial&&d?.ObservedState==='Unknown')showMode('','正在检测…','已读取本机状态，正在验证 HTTPS，可直接选择线路。');
+ if(v.verified&&!v.error)showMode(v.verified.mode==='国外代理'?'repair':'direct',v.verified.mode,v.message);
+ $('#feedback').dataset.error=String(Boolean(v.error));
+ $('#feedback').textContent=[v.verified?'已验证 · '+new Date(v.verified.at).toLocaleTimeString():v.message,v.error,...(d?.Errors||[])].filter(Boolean).join('\n');
+ if(v.error)showMode('','操作未完成','请检查下方提示，再重新检测当前线路。');
+};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const cmd=b.id==='watch'?(watch?'watch-off':'watch-on'):b.dataset.cmd;if(cmd==='yes'||cmd==='no')$('#confirm').close();if(cmd){if(b.closest('main')){lock(true);$('main').scrollTop=0}post(cmd)}});
+$('details').addEventListener('toggle',e=>{if(e.target.open)e.target.scrollIntoView({block:'start'})});
+$('#confirm').addEventListener('cancel',()=>post('no'));$('#bar').addEventListener('mousedown',e=>{if(e.button===0&&!e.target.closest('button'))post('drag')});post('ready');
+</script></html>
