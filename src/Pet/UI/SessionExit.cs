@@ -29,7 +29,7 @@ internal sealed partial class Whale {
             Row("recheck","重新检查",RedrawHub);
             Row("stay","继续陪伴",HideHub);return;
         }
-        Explain(localMode?"将关闭鲸鱼娘和工具栏。下次登录时会自动回来。":
+        Explain(localMode?"将关闭鲸鱼娘和工具栏。下次双击「鲸鱼娘桌宠.exe」即可启动。":
             "将关闭工具栏和互动功能。Codex 及其原生角色会保留。");
         if(board!=null)Explain("内置目标画板也会关闭，已保存的内容会保留。");
         if(wallpaperPending)Explain("每日壁纸正在处理，退出桌宠后仍会继续。");

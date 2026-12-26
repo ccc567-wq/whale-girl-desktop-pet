@@ -25,7 +25,7 @@
 | [chrono](https://github.com/chronotope/chrono) 0.4.46、[uuid](https://github.com/uuid-rs/uuid) 1.29.3 | 时间与请求标识 | MIT OR Apache-2.0 |
 | [regex](https://github.com/rust-lang/regex) 1.13.2、[url](https://github.com/servo/rust-url) 2.5.9、[sha2](https://github.com/RustCrypto/hashes) 0.10.9 | 配置校验与文件摘要 | MIT OR Apache-2.0 |
 
-网络面板构建时从 Cargo 依赖获取并校验 `WebView2Loader.dll`，再嵌入本机构建产物。Microsoft WebView2 SDK 和运行时适用[微软提供的条款](https://developer.microsoft.com/microsoft-edge/webview2/)。本库没有提交 DLL、导入库或 Rust 依赖源码目录。
+网络面板构建时从 Cargo 依赖获取并校验 `WebView2Loader.dll`，再嵌入本机构建产物。Microsoft WebView2 SDK 和运行时适用[微软提供的条款](https://developer.microsoft.com/microsoft-edge/webview2/)。Git 源码中没有提交 DLL、导入库或 Rust 依赖源码目录。Windows 免安装包内的网络面板嵌入了 [Microsoft.Web.WebView2 1.0.3650.58](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3650.58) 的 x64 加载器，未打包 WebView2 运行时。解压后可在 `WhalePet\Licenses` 查看 SDK 及 Rust 依赖的许可和声明。
 
 ## 组件、客户端与内容
 

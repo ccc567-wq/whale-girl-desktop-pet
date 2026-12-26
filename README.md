@@ -4,11 +4,21 @@
 
 把鲸鱼娘拖到屏幕边上，点「陪我」听个笑话，点「工作」展开目标画板。切到专注状态后，可以从工具栏恢复陪伴。
 
-**版本 2.2.1.0 · Windows x64 源码版**　[平台兼容性](docs/平台兼容性.md) · [第三方项目和素材来源](THIRD_PARTY.md) · [隐私与联网行为](docs/隐私与联网.md)
+**[下载 Windows x64 免安装版（ZIP）](https://github.com/ccc567-wq/whale-girl-desktop-pet/releases/download/v2.2.1/WhalePet-v2.2.1-win-x64.zip)**　[发布说明与 SHA-256](https://github.com/ccc567-wq/whale-girl-desktop-pet/releases/tag/v2.2.1) · [全部版本](https://github.com/ccc567-wq/whale-girl-desktop-pet/releases)
+
+1. 在 Windows 10 / 11 x64 上下载 `WhalePet-v2.2.1-win-x64.zip`，右键选择「全部解压」。请保留解压后的目录结构。
+2. 打开 `WhalePet` 文件夹，双击 **`鲸鱼娘桌宠.exe`**。本地互动和目标画板无需账号、API 密钥或编译环境。
+3. 工具栏点「陪我」开始互动，点「工作」打开画板。退出时右键工具栏，选择「运行状态 → 退出鲸鱼娘 → 确认退出」。下次使用时再次双击即可。全屏游戏或演示时桌宠会暂时隐藏。
+
+需要 [.NET Framework 4.8 或 4.8.1](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48)。ZIP 已包含壁纸工具和网络面板。网络面板还需要 [WebView2 运行时](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) 和自行配置的 v2rayN。「任务」依赖 Argus，听写与消息也各需对应客户端，详见[工具栏](#工具栏)。
+
+桌宠不设置开机自启。程序未做代码签名。可在下载目录用 `Get-FileHash .\WhalePet-v2.2.1-win-x64.zip -Algorithm SHA256` 核对发布页的校验值。设置、画板和收藏保存在本机用户目录，更新时请先退出桌宠，再解压到新目录。
+
+**v2.2.1 · Windows x64**　[平台兼容性](docs/平台兼容性.md) · [第三方项目和素材来源](THIRD_PARTY.md) · [隐私与联网行为](docs/隐私与联网.md)
 
 <p align="center"><img src="assets/wave.png" width="390" alt="鲸鱼娘挥手的四帧动作"></p>
 
-## 快速开始
+## 从源码构建（可选）
 
 在 64 位 Windows 的普通用户目录中检出仓库。需要 Windows PowerShell 5.1、.NET Framework 4.8 系列及其 WPF 组件。打开仓库根目录，在 PowerShell 中运行下面的命令。
 
@@ -25,9 +35,9 @@
 | --- | --- | --- |
 | 陪我 | 聊聊、故事、冷笑话、打打气、名言和小游戏 | 本地内容直接用。生成新故事或在线聊天需要自行开启 DeepSeek 服务 |
 | 工作 | 在桌宠中展开或唤回目标画板 | 内置，无需另装 |
-| 网络 | 查看连接状态、直连与代理，打开维护面板 | 按下文编译面板，另装并配置 v2rayN |
+| 网络 | 查看连接状态、直连与代理，打开维护面板 | 免安装版已带面板，另装并配置 v2rayN |
 | 任务 | 启动 [Ray-lea/Argus](https://github.com/Ray-lea/Argus) 任务管理器 | 另装 Argus，桌宠只负责启动它 |
-| 换壁纸 | 通过每日壁纸工具获取、检查和设置静态背景 | 默认构建包含此工具。空图库时需要联网取图 |
+| 换壁纸 | 通过每日壁纸工具获取、检查和设置静态背景 | 免安装版和默认构建均包含此工具。空图库时需要联网取图 |
 | 收藏 | 保存当前图库原图，去重后可用于本机推荐 | 仅支持本工具管理的图。右键菜单可打开收藏夹 |
 | 麦克风 | 向当前输入框发送 `Ctrl + Win + Shift`，开始或结束听写 | 先给微信输入法配置同样的快捷键，再点目标输入框 |
 | 消息跳转 | 显示最近 20 条符合条件的 Codex 会话，可筛未读、点击返回对话 | 需主动开启本地读取，安装可处理 `codex://` 的客户端 |
@@ -37,13 +47,17 @@
 
 ## 按需启用
 
+使用免安装版时，以下路径中的 `dist` 对应解压出的 `WhalePet` 文件夹，即 `鲸鱼娘桌宠.exe` 所在位置。
+
 ### 任务管理器
 
 从 [Argus v0.9.1](https://github.com/Ray-lea/Argus/releases/tag/v0.9.1) 取 Windows x64 单文件版 `Argus_0.9.1_x64.exe`。核对[来源和校验值](THIRD_PARTY.md#argus)后，放到 `dist\Argus\argus.exe`。不要把安装器改名当作单文件版。
 
 ### 网络面板
 
-需要 Rust 的 `x86_64-pc-windows-gnu` 工具链、MinGW-w64 的 `gcc`、`dlltool` 和 `windres`，运行时需要 Microsoft Edge WebView2。将 v2rayN 放在 `C:\Program Files\v2rayN\v2rayN.exe`，先在它自己的界面中完成配置。仓库不提供节点或订阅。
+免安装版已编译好网络面板，运行时需要 Microsoft Edge WebView2。将 v2rayN 放在 `C:\Program Files\v2rayN\v2rayN.exe`，先在它自己的界面中完成配置。仓库不提供节点或订阅。
+
+只有自己编译面板时才需要 Rust 的 `x86_64-pc-windows-gnu` 工具链、MinGW-w64 的 `gcc`、`dlltool` 和 `windres`。
 
 ```powershell
 .\build.ps1 -WithNetwork -Test
@@ -55,14 +69,14 @@
 
 ### 消息和跟随
 
-关闭已有桌宠后，在 PowerShell 里按以下方式启动。开关只影响这个终端及其子进程。
+关闭已有桌宠。免安装版在 `WhalePet` 文件夹中打开 PowerShell，执行下面的两行命令。开关只影响这个终端及其子进程。
 
 ```powershell
 $env:WHALEPET_CODEX = '1'
-& '.\dist\鲸鱼娘桌宠.exe'
+& '.\鲸鱼娘桌宠.exe'
 ```
 
-「消息」读取本机 Codex 的会话标题和未读状态。可另行在菜单勾选「工具栏跟随 Codex 角色」。数据库结构或跳转协议变化时，这些功能可能失效。关闭桌宠后，在未设置该变量的新终端启动，即可恢复默认。共用屏幕时请留意会话标题。
+从源码构建时，请先进入 `dist` 文件夹，再执行上面的命令。「消息」读取本机 Codex 的会话标题和未读状态。可另行在菜单勾选「工具栏跟随 Codex 角色」。数据库结构或跳转协议变化时，这些功能可能失效。关闭桌宠后，在未设置该变量的新终端启动，即可恢复默认。共用屏幕时请留意会话标题。
 
 ### 壁纸与聊天
 
