@@ -24,7 +24,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
     private var windows: [String: NSWindow] = [:]
     private var voice: Dictation?
     private lazy var board = Board(folder: Library.home)
-    private var nextLine = 0
+    private var nextLine: [String:Int] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         menus()
@@ -63,6 +63,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
         window.addItem(withTitle: "关闭", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         attach(window)
         NSApp.mainMenu = main
+        fill(menu, all: true)
         menu.delegate = self
     }
 
@@ -123,8 +124,10 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
     }
 
     private func reply(_ choices: [String]) {
-        nextLine = (nextLine + 1) % choices.count
-        pet.say(choices[nextLine])
+        guard let key = choices.first else { return }
+        let index = nextLine[key, default: 0]
+        pet.say(choices[index])
+        nextLine[key] = (index + 1) % choices.count
     }
 
     func performTool(_ action: String) {

@@ -2,7 +2,7 @@
 
 启动
 解压 ZIP，把「鲸鱼娘桌宠.app」拖入「应用程序」，双击打开。
-这是独立的 Mac 版本，没有 Windows 依赖。采用本地自签名，尚未获 Apple 公证。
+这是独立的 Mac 版本，没有 Windows 依赖。采用临时签名（ad hoc），尚未获 Apple 公证。
 请先在项目发布页核对 SHA-256。系统若阻止打开，请查阅 Apple 的安全说明。
 https://support.apple.com/zh-cn/102445
 
