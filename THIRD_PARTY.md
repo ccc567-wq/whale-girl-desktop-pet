@@ -1,8 +1,12 @@
 # 第三方项目和素材来源
 
+## macOS 原生组件
+
+[Mac 版](macOS/Sources) 使用系统提供的 AppKit、SwiftUI、AVFoundation、Speech、Network、ImageIO、CryptoKit 和 SQLite。角色图集沿用原桌宠项目，Mac 本地台词单独编写。「任务」打开 Apple 活动监视器。网络窗口只读取连接类型和代理开关，提供已安装的 v2rayN 打开入口。没有打包 Argus、v2rayN、Codex 或第三方语音服务。下文描述的 Windows 配套程序仅适用于 Windows。
+
 ## Argus
 
-工具栏「任务」使用 **[Ray-lea/Argus](https://github.com/Ray-lea/Argus)**。进程列表、资源监控和进程管理由 Argus 提供，鲸鱼娘只在 [集成.cs](src/Pet/集成.cs) 里启动 `Argus\argus.exe`。本库没有复制 Argus 源码，也没有附带其可执行文件。
+Windows 工具栏「任务」使用 **[Ray-lea/Argus](https://github.com/Ray-lea/Argus)**。进程列表、资源监控和进程管理由 Argus 提供，鲸鱼娘只在 [集成.cs](src/Pet/集成.cs) 里启动 `Argus\argus.exe`。本库没有复制 Argus 源码，也没有附带其可执行文件。
 
 - 对照版本为 [Argus v0.9.1](https://github.com/Ray-lea/Argus/releases/tag/v0.9.1)。上游 README 声明 `AGPL-3.0-or-later`，可查阅 [Argus 许可证](https://github.com/Ray-lea/Argus/blob/v0.9.1/LICENSE)。
 - 对照的是 [Windows x64 单文件版](https://github.com/Ray-lea/Argus/releases/download/v0.9.1/Argus_0.9.1_x64.exe)。文件的 SHA-256 与 [GitHub 发布记录](https://api.github.com/repos/Ray-lea/Argus/releases/tags/v0.9.1) 一致，值为 `5a31d747612d70aaa94b4ea3822defb1ca948f0c1aa236446dc56589cd53d541`。该值仅适用于这个版本的单文件版。
@@ -10,7 +14,7 @@
 
 ## 网络面板与 v2rayN
 
-本库提供 [Rust 网络面板](src/Network) 及 [v2rayN 启动入口](src/Pet/Platform/V2rayNLauncher.cs)。代理客户端由 [2dust/v2rayN](https://github.com/2dust/v2rayN) 提供，采用 [GPL-3.0](https://github.com/2dust/v2rayN/blob/master/LICENSE)。面板读取本机客户端的配置与进程状态，按用户操作调用客户端和 Windows 网络接口。仓库不分发 v2rayN 或代理内核。
+Windows 版提供 [Rust 网络面板](src/Network) 及 [v2rayN 启动入口](src/Pet/Platform/V2rayNLauncher.cs)。代理客户端由 [2dust/v2rayN](https://github.com/2dust/v2rayN) 提供，采用 [GPL-3.0](https://github.com/2dust/v2rayN/blob/master/LICENSE)。面板读取本机客户端的配置与进程状态，按用户操作调用客户端和 Windows 网络接口。仓库不分发 v2rayN 或代理内核。
 
 下表按 [Cargo.toml](src/Network/Cargo.toml) 和 [Cargo.lock](src/Network/Cargo.lock) 中的依赖整理，许可标识取自锁定版本的包元数据。完整的传递依赖可运行 `cargo tree --locked --target x86_64-pc-windows-gnu --manifest-path src/Network/Cargo.toml` 查看。
 

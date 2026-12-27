@@ -2,23 +2,44 @@
 
 # 鲸鱼娘桌宠
 
-把鲸鱼娘拖到屏幕边上，点「陪我」听个笑话，点「工作」展开目标画板。切到专注状态后，可以从工具栏恢复陪伴。
+把鲸鱼娘拖到屏幕边上，点「陪我」听个笑话，点「工作」展开目标画板。
 
-**[下载 Windows x64 免安装版（ZIP）](https://github.com/ccc567-wq/whale-girl-desktop-pet/releases/download/v2.2.1/WhalePet-v2.2.1-win-x64.zip)**　[发布说明与 SHA-256](https://github.com/ccc567-wq/whale-girl-desktop-pet/releases/tag/v2.2.1) · [全部版本](https://github.com/ccc567-wq/whale-girl-desktop-pet/releases)
+## 下载安装
+
+| 系统 | 免安装包 | 版本与校验值 |
+| --- | --- | --- |
+| macOS 13 及以上，Apple 芯片或 Intel | **[下载 Mac 通用版 ZIP](https://github.com/ccc567-wq/whale-girl-desktop-pet/releases/download/macos-v1.0.0/WhalePet-macOS-v1.0.0-universal.zip)** | [Mac 1.0.0](https://github.com/ccc567-wq/whale-girl-desktop-pet/releases/tag/macos-v1.0.0) |
+| Windows 10 / 11 x64 | **[下载 Windows x64 ZIP](https://github.com/ccc567-wq/whale-girl-desktop-pet/releases/download/v2.2.1/WhalePet-v2.2.1-win-x64.zip)** | [Windows 2.2.1](https://github.com/ccc567-wq/whale-girl-desktop-pet/releases/tag/v2.2.1) |
+
+[所有版本](https://github.com/ccc567-wq/whale-girl-desktop-pet/releases) · [各平台功能](docs/平台兼容性.md) · [第三方项目](THIRD_PARTY.md) · [隐私与联网](docs/隐私与联网.md)
+
+### 在 Mac 上打开
+
+1. 下载 `WhalePet-macOS-v1.0.0-universal.zip`。双击解压，把 **鲸鱼娘桌宠.app** 拖到「应用程序」文件夹并打开。无需编译或安装额外运行时。
+2. 轻点角色打招呼，按住拖动。「陪我」提供本地故事、笑话和互动，「工作」打开可拆分的目标画板。点击「…」或右键点角色，可设置专注计时、换壁纸或打开其他工具。
+3. 通过屏幕上方菜单栏的波浪图标找回角色、取消置顶或退出。听写需手动开始，消息需点击「读取本机会话」。
+
+这个版本采用临时签名（ad hoc），没有 Apple Developer ID 签名和公证。首次启动时系统可能拦截。请从本仓库下载并核对发布页的 SHA-256，确认来源后参考 [Apple 的安全打开说明](https://support.apple.com/zh-cn/102445)。可在终端运行下列命令校验下载文件。
+
+```sh
+shasum -a 256 ~/Downloads/WhalePet-macOS-v1.0.0-universal.zip
+```
+
+[Mac 使用说明](macOS/使用说明.txt) · [Swift 源码](macOS/Sources) · [双架构测试记录](https://github.com/ccc567-wq/whale-girl-desktop-pet/actions/runs/52052928550)。安装 Xcode 命令行工具后，可在仓库根目录运行 `bash macOS/build.sh` 构建并测试通用包。
+
+### 在 Windows 上打开
 
 1. 在 Windows 10 / 11 x64 上下载 `WhalePet-v2.2.1-win-x64.zip`，右键选择「全部解压」。请保留解压后的目录结构。
 2. 打开 `WhalePet` 文件夹，双击 **`鲸鱼娘桌宠.exe`**。本地互动和目标画板无需账号、API 密钥或编译环境。
 3. 工具栏点「陪我」开始互动，点「工作」打开画板。退出时右键工具栏，选择「运行状态 → 退出鲸鱼娘 → 确认退出」。下次使用时再次双击即可。全屏游戏或演示时桌宠会暂时隐藏。
 
-需要 [.NET Framework 4.8 或 4.8.1](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48)。ZIP 已包含壁纸工具和网络面板。网络面板还需要 [WebView2 运行时](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) 和自行配置的 v2rayN。「任务」依赖 Argus，听写与消息也各需对应客户端，详见[工具栏](#工具栏)。
+需要 [.NET Framework 4.8 或 4.8.1](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48)。ZIP 已包含壁纸工具和网络面板。网络面板还需要 [WebView2 运行时](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) 和自行配置的 v2rayN。「任务」依赖 Argus，听写与消息也各需对应客户端，详见[Windows 工具栏](#windows-工具栏)。
 
 桌宠不设置开机自启。程序未做代码签名。可在下载目录用 `Get-FileHash .\WhalePet-v2.2.1-win-x64.zip -Algorithm SHA256` 核对发布页的校验值。设置、画板和收藏保存在本机用户目录，更新时请先退出桌宠，再解压到新目录。
 
-**v2.2.1 · Windows x64**　[平台兼容性](docs/平台兼容性.md) · [第三方项目和素材来源](THIRD_PARTY.md) · [隐私与联网行为](docs/隐私与联网.md)
-
 <p align="center"><img src="assets/wave.png" width="390" alt="鲸鱼娘挥手的四帧动作"></p>
 
-## 从源码构建（可选）
+## Windows 源码构建（可选）
 
 在 64 位 Windows 的普通用户目录中检出仓库。需要 Windows PowerShell 5.1、.NET Framework 4.8 系列及其 WPF 组件。打开仓库根目录，在 PowerShell 中运行下面的命令。
 
@@ -29,7 +50,7 @@
 
 第一行编译并执行离线测试，第二行才会显示桌宠。脚本不部署到开始菜单，也不设置开机启动。首次启动可以直接打开「陪我」和「工作」，本地互动与画板无需配置 API。要带上网络面板，请按下文构建。
 
-## 工具栏
+## Windows 工具栏
 
 | 入口 | 实际功能 | 需要准备什么 |
 | --- | --- | --- |
@@ -45,7 +66,7 @@
 
 右键工具栏可以找到壁纸、收藏夹、置顶、跟随和工具入口。若看不到换壁纸和收藏，检查「展开后显示换壁纸和收藏」。[工具栏入口](src/Pet/集成.cs) 与 [菜单命令](src/Pet/Core/CommandCatalog.cs) 可直接对照。
 
-## 按需启用
+## Windows 可选功能
 
 使用免安装版时，以下路径中的 `dist` 对应解压出的 `WhalePet` 文件夹，即 `鲸鱼娘桌宠.exe` 所在位置。
 
@@ -84,7 +105,8 @@ $env:WHALEPET_CODEX = '1'
 
 ## 源码和验证
 
-- [桌宠](src/Pet) 使用 C#、WPF 和 Win32。图集在 [assets](assets)，[画板](src/GoalBoard) 与桌宠一起编译。
+- [Mac 版](macOS) 使用 Swift、AppKit、SwiftUI 和系统 SQLite，构建脚本生成包含两种架构的 `.app`。
+- [Windows 版](src/Pet) 使用 C#、WPF 和 Win32。图集在 [assets](assets)，[画板](src/GoalBoard) 与桌宠一起编译。
 - [每日壁纸](src/Wallpaper) 是独立的 Windows 工具，通过 `next` 或 `favorite` 接收动作。
 - [网络面板](src/Network) 使用 Rust 和 WebView2，单独构建。Argus、v2rayN、微信输入法和 Codex 均未随库分发。
 - [离线测试](tests/Smoke.cs) 使用临时数据，覆盖资源、画板、壁纸命令、听写键序列和消息查询。网络测试默认跳过会访问真实站点的计时用例。
