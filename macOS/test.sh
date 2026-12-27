@@ -13,7 +13,7 @@ app="$stage/鲸鱼娘桌宠.app"
 exe="$app/Contents/MacOS/WhalePet"
 test -x "$exe"
 codesign --verify --strict --deep --all-architectures "$app"
-lipo -verify_arch x86_64 arm64 "$exe"
+lipo "$exe" -verify_arch x86_64 arm64
 echo "Native architecture: $(uname -m)"
 "$exe" --self-test
 # Verify the actual entry point with no special flags on disposable CI machines.

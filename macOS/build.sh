@@ -29,7 +29,7 @@ for arch in arm64 x86_64; do
 done
 exe="$out/MacOS/WhalePet"
 lipo -create "$work/arm64" "$work/x86_64" -output "$exe"
-lipo -verify_arch arm64 x86_64 "$exe"
+lipo "$exe" -verify_arch arm64 x86_64
 lipo -info "$exe"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --all-architectures --verbose=2 "$app"
