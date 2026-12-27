@@ -11,11 +11,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: whale-macos-${{ github.ref }}
+  group: whale-universal-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   package:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,9 +32,9 @@ jobs:
           if-no-files-found: error
           retention-days: 5
           compression-level: 0
-  intel:
+  apple-silicon:
     needs: package
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
