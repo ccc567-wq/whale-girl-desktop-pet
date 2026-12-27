@@ -13,6 +13,9 @@ const entries=git(['ls-files','--stage','-z']).toString('utf8').split('\0').filt
 });
 assert(entries.length,'没有可检查的 Git 文件');
 const allowed=[
+  /^\.github\/workflows\/macos\.yml$/,
+  /^macOS\/(?:Info\.plist|build\.sh|test\.sh|使用说明\.txt)$/,
+  /^macOS\/Sources\/(?:App|Board|Checks|Pet|Tools|Voice)\.swift$/,
   /^(?:\.gitignore|\.gitattributes|build\.ps1|README\.md|THIRD_PARTY\.md)$/,
   /^docs\/[\p{L}\d_-]+\.md$/u,
   /^tests\/(?:Smoke\.cs|check-release\.mjs)$/,
@@ -71,6 +74,17 @@ for(const {name,sha} of entries){
 assert.equal(images,10);
 assert.equal(offset,batch.length);
 const required={
+  'macOS/Sources/App.swift':['目标画板','ActivityMonitor','消息','收藏当前壁纸'],
+  'macOS/Sources/Pet.swift':['MascotView','陪我','工作','focus(minutes:'],
+  'macOS/Sources/Tools.swift':['SQLITE_OPEN_READONLY','codex://threads/','setDesktopImageURL','NWPathMonitor'],
+  'macOS/Sources/Board.swift':['func undo()','class Board'],
+  'macOS/Sources/Checks.swift':['Checks','read-only fixtures'],
+  'macOS/Sources/Voice.swift':['requiresOnDeviceRecognition = true','requestAccess(for: .audio)'],
+  'macOS/Info.plist':['NSMicrophoneUsageDescription','NSSpeechRecognitionUsageDescription'],
+  'macOS/build.sh':['arm64 x86_64','codesign --verify'],
+  'macOS/test.sh':['--self-test','shasum -a 256 -c'],
+  'macOS/使用说明.txt':['听写','隐私'],
+  '.github/workflows/macos.yml':['contents: read','macos-15-intel'],
   'src/Pet/集成.cs':['陪我','OpenBoard()','NetworkPanel','Argus\\argus.exe','AddWallpaperKeys','VoiceButton','BuildInbox'],
   'src/Pet/提醒.cs':['codex://threads/','unreadOnly'],
   'src/Pet/Platform/WeTypeVoice.cs':['VoiceChord','SendInput'],
