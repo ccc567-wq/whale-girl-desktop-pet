@@ -265,7 +265,7 @@ internal static partial class Daily {
             foreach(var src in Search(k,topic,bing,popular).Take(3)){
                 try{
                     byte[] bytes=Normalize(Request(src.Url,true));
-                    var f=Describe(bytes);src.Sha=Digest(bytes);
+                    var f=Describe(bytes,true);src.Sha=Digest(bytes);
                     if(Rejected(f)||Sources.Values.Any(s=>s.Sha==src.Sha))continue;
                     CheckStopped();
                     string target=ImageFile(src.Id);
@@ -273,16 +273,19 @@ internal static partial class Daily {
                     try{
                         SaveRows(SourceFile,ReadRows(SourceFile).Concat(new[]{src.Row}));
                     }catch{
-                        if(Ordinary(target)&&Digest(LocalBytes(target))==src.Sha)File.Delete(target);
+                        if(Ordinary(target)&&FileDigest(target)==src.Sha)File.Delete(target);
                         throw;
                     }
                     Sources[src.Id]=src;
+                    f.Digest=src.Sha;Scenes.Remember(f);
                     Note("已验证静态图 "+src.Id+" "+Labels(src.Bits,3));
                     if(++accepted>=limit)break;
                 }catch(ProtectionException){throw;}
+                catch(OperationCanceledException){throw;}
                 catch(Exception e){Note("候选未通过 "+Issue(e));}
             }
         }catch(ProtectionException){throw;}
+        catch(OperationCanceledException){throw;}
         catch(Exception e){Note("图源不可用 "+Issue(e));}
         CheckStopped();return accepted;
     }

@@ -60,7 +60,7 @@ internal sealed partial class Whale {
         }
     }
     void ColorButtons(){
-        for(int i=0;i<3;i++)buttons[i].Background=B(buttons[i].IsMouseOver?"#38648A":"#233B5A");
+        for(int i=0;i<3;i++)buttons[i].Background=B(buttons[i].IsMouseOver?"#335265":"#0013273A");
     }
     void BuildBar(){
         rail=new StackPanel{Orientation=Orientation.Horizontal};
@@ -87,13 +87,13 @@ internal sealed partial class Whale {
         foldIcon=new Shape.Path{Stroke=B("#BCF0F3"),StrokeThickness=1.7,StrokeLineJoin=PenLineJoin.Round,
             StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        foldKey=Surface(foldIcon,"收起工具栏",ToggleRail,34,32,"#28546F",true);
+        foldKey=Surface(foldIcon,"收起工具栏",ToggleRail,34,32,"#283F51",true);
         row.Children.Add(foldKey);
         foreach(FrameworkElement tool in row.Children)tool.Margin=new Thickness(1,0,1,0);
         bar=new Window{Title="鲸鱼娘工具栏",Width=276,Height=42,Topmost=top,WindowStyle=WindowStyle.None,AllowsTransparency=true,
             ShowActivated=false,ShowInTaskbar=false,ResizeMode=ResizeMode.NoResize,Background=Brushes.Transparent,UseLayoutRounding=true,
             WindowStartupLocation=WindowStartupLocation.Manual,
-            Content=new Border{Background=B("#F9152741"),BorderBrush=B("#867D9FC2"),BorderThickness=new Thickness(1),Padding=new Thickness(4),
+            Content=new Border{Background=B("#FB132739"),BorderBrush=B("#956B899E"),BorderThickness=new Thickness(1),Padding=new Thickness(4),
             CornerRadius=new CornerRadius(15),Child=row}};
         WatchDisplays();MakePassive(bar);MakePassive(tray);
         bar.IsVisibleChanged+=delegate{if(!bar.IsVisible)HideHub();};
@@ -149,7 +149,10 @@ internal sealed partial class Whale {
         });
     }
     double lastNativeWidth=141;
-    readonly int session=System.Diagnostics.Process.GetCurrentProcess().SessionId;
+    static int SessionId(){
+        using(var process=System.Diagnostics.Process.GetCurrentProcess())return process.SessionId;
+    }
+    readonly int session=SessionId();
     void ApplyPetState(bool open,double x,double y){
         if(active&&!open)CancelTalk();
         LeaveLocal();active=open;ReactionState();

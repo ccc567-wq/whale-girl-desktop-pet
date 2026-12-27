@@ -47,7 +47,7 @@ internal sealed partial class Whale {
     }
     void BeginRight(double x,double y,double now){
         if(!CanPlayAt(x,y))return;
-        HideHub();ClearCast();
+        HideHub();ClearCast();art.PrepareInteraction();
         if(art.pose==Pose.Land||art.pose==Pose.Lift)CancelPlay();
         else if(art.pose!=Pose.Fish&&!WorkLayer()&&art.pose!=Pose.Pat&&art.pose!=Pose.Poke&&art.pose!=Pose.Grumpy&&art.pose!=Pose.Punch)CancelPlay();
         rightHeld=true;petting=false;rightTime=now;

@@ -42,6 +42,7 @@ internal sealed partial class Whale {
     }
     readonly Border[] pills=new Border[2];
     void ShowReplies(Dialogue entry){
+        if(entry==null&&shown==null)return;
         shown=entry;
         for(int i=0;i<2;i++){
             if(pills[i]==null){

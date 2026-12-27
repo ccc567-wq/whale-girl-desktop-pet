@@ -40,16 +40,17 @@ internal sealed partial class Whale {
     Button Surface(UIElement child,string name,Action click,double w,double h,string color,bool dark=false){
         var box=new Border{Background=B(color),Child=child,CornerRadius=new CornerRadius(dark?11:10),Width=w,Height=h};
         var btn=Plain(box,name,click);btn.Focusable=false;btn.ToolTip=name;
-        btn.MouseEnter+=delegate{box.Background=B(dark?"#38648A":"#D6EEFF");};
-        btn.MouseLeave+=delegate{box.Background=B(color);};return btn;
+        btn.Background=box.Background;
+        btn.MouseEnter+=delegate{box.Background=B(dark?"#335265":HubHover);};
+        btn.MouseLeave+=delegate{box.Background=btn.Background;};return btn;
     }
     Button RailButton(string text,string name,double width,Action click){
         var label=LabelOf(text,12,ink,true);label.HorizontalAlignment=HorizontalAlignment.Center;
-        return Surface(label,name,click,width,32,text=="陪我"?"#215573":"#233D5D",true);
+        return Surface(label,name,click,width,32,text=="陪我"?"#12645F":"#0013273A",true);
     }
     void InitHub(){
         if(!fun.LayoutSet){fun.Pinned=existingSettings;fun.CompactRail=true;}
-        hub=new Window{Title="鲸鱼娘 · 陪我",Width=300,SizeToContent=SizeToContent.Height,ShowInTaskbar=false,
+        hub=new Window{Title="鲸鱼娘 · 陪我",Width=300,SizeToContent=SizeToContent.Manual,ShowInTaskbar=false,
             WindowStyle=WindowStyle.None,AllowsTransparency=true,Topmost=top,Background=Brushes.Transparent,
             ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.Manual,UseLayoutRounding=true};
         MakePassive(hub);
@@ -67,7 +68,7 @@ internal sealed partial class Whale {
     void HideHub(){
         if(sheet=="authors"&&speech.IsVisible)ResumeCaption();
         if(HubOpen)hub.Hide();
-        sheet="";cards.Clear();commands=null;visits.Clear();hubScroll=null;
+        ReleaseHubActions();sheet="";cards.Clear();commands=null;visits.Clear();hubScroll=null;
     }
     void DismissOutside(){
         if(testing||(!HubOpen&&!tray.IsVisible)||bar.IsMouseOver)return;
@@ -90,20 +91,8 @@ internal sealed partial class Whale {
         InvokeCommand(item);
         if(stay)RedrawHub();
     }
-    Button Tile(string id,UIElement child,string help,Action run,double width,double height,string fill){
-        var b=Surface(child,help,run,width,height,fill);b.Tag=id;cards.Add(id,b);return b;
-    }
-    void Row(string id,string text,Action run,string note="",bool selected=false){
-        var content=new Grid{Margin=new Thickness(12,0,12,0)};
-        content.ColumnDefinitions.Add(new ColumnDefinition());
-        content.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        content.Children.Add(LabelOf(text,13,"#203E62",true));
-        var end=LabelOf(note==""?"›":note,note==""?18:12,selected?"#007C70":"#537395",selected);
-        end.HorizontalAlignment=HorizontalAlignment.Right;Grid.SetColumn(end,1);end.Margin=new Thickness(6,0,0,0);content.Children.Add(end);
-        var btn=Tile(id,content,text+" "+note,run,268,36,selected?"#DDF7F2":"#EDF5FC");
-        btn.Margin=new Thickness(0,3,0,3);deck.Children.Add(btn);
-    }
     void Pref(string id,string text=null){
+        if(commands==null)commands=Catalog();
         var item=commands.Find(id);
         if(item==null)return;
         string flag=item.IsCheckable?(item.IsChecked?"已开":"已关"):"";
@@ -113,70 +102,91 @@ internal sealed partial class Whale {
     void LinkPage(string key,string text,string detail=""){
         Row(key,text,()=>GoToPage(key),detail);
     }
-    void Explain(string text){
-        var t=LabelOf(text,12,"#506987");t.TextWrapping=TextWrapping.Wrap;t.LineHeight=20;t.Margin=new Thickness(5,5,5,8);deck.Children.Add(t);
-    }
     static readonly string[] marks={"M6 17H5Q2 17 2 14V7Q2 4 5 4H19Q22 4 22 7V14Q22 17 19 17H12L6 21Z M7 9H17 M7 12.5H13",
         "M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20",
         "M12 2V22 M3.34 7L20.66 17 M3.34 17L20.66 7 M9 4L12 7L15 4 M9 20L12 17L15 20 M3 10L7 9L6 5 M18 19L17 15L21 14 M3 14L7 15L6 19 M18 5L17 9L21 10",
         "M12 21S2 15 2 8.8C2 3 9 2 12 7C15 2 22 3 22 8.8Q22 14 12 21Z",
         "M5 6H10V12Q10 17 4 19M4 6V12H10 M15 6H20V12Q20 17 14 19M14 6V12H20",
         "M3 12Q10 2 17 10L22 6V18L17 14Q10 22 3 12Z M8 11V11.4 M14 8Q12 12 14 16"};
-    void Home(){
-        string story=writingStory?"构思中…":currentStory==null?(StoryOnline?"新故事":"故事 · 未开启"):readingStory==currentStory?"续听 "+readingPage+"/"+Pages:"听故事";
-        string[] ids={"talk.chat","talk.story","talk.joke","talk.boost","talk.random","play"};
-        string[] captions={"聊聊",story,"冷笑话","打打气","名言","玩一玩"};
-        var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=3,Rows=2};deck.Children.Add(grid);
-        for(int i=0;i<6;i++){
-            string id=ids[i],text=captions[i];
-            var block=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
-            var icon=new System.Windows.Shapes.Path{Data=Geometry.Parse(marks[i]),Width=24,Height=24,
-                Stroke=B(new[]{"#207F95","#536ABD","#287DC1","#D45B79","#8550B4","#00847B"}[i]),
-                StrokeThickness=1.65,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round};
-            var t=LabelOf(text,text.Length>=6?11:12.5,"#203C62",true);
-            t.Margin=new Thickness(0,5,0,0);t.HorizontalAlignment=HorizontalAlignment.Center;
-            block.Children.Add(icon);block.Children.Add(t);
-            var button=Tile(id,block,text,delegate{
-                if(id=="play")GoToPage("play");
-                else if(pendingTalk&&(id=="talk.chat"||id=="talk.story"))GoToPage("waiting");
-                else if(id=="talk.story"&&currentStory==null)GoToPage("story");
-                else ExecuteCard(id);
-            },83,69,new[]{"#DCF5FA","#E7EEFF","#E4F3FF","#FFEDF1","#F3EDFF","#DCF7F1"}[i]);
-            button.Margin=new Thickness(0,3,0,3);grid.Children.Add(button);
-        }
-        var foot=new DockPanel{Margin=new Thickness(3,10,3,0),LastChildFill=false};deck.Children.Add(foot);
-        foreach(var k in new[]{"settings","tools"}){
-            string key=k,txt=k=="tools"?"工具":"设置";
-            var lab=LabelOf(txt,12,"#315784",true);lab.HorizontalAlignment=HorizontalAlignment.Center;
-            var b=Tile(key,lab,txt,()=>GoToPage(key),50,32,"#EAF2FA");DockPanel.SetDock(b,Dock.Right);b.Margin=new Thickness(6,0,0,0);foot.Children.Add(b);
-        }
-        if(pendingTalk){
-            var label=LabelOf("停止等待",12,"#904731");label.HorizontalAlignment=HorizontalAlignment.Center;
-            foot.Children.Add(Tile("cancel",label,"停止等待这次回复",()=>{StopWaiting();ShowHub("home");},84,32,"#FCECE6"));
-        }else if(currentStory!=null){
-            var lab=LabelOf("换新故事",12,"#305F91");lab.HorizontalAlignment=HorizontalAlignment.Center;
-            foot.Children.Add(Tile("story",lab,"换新故事",()=>GoToPage("story"),84,32,"#EDF6FF"));
-        }else foot.Children.Add(LabelOf(localMode?"本机陪伴":"跟随 Codex",12,"#527498"));
+    static readonly string[] homeIds={"talk.chat","talk.story","talk.joke","talk.boost","talk.random","play"};
+    static readonly string[] homeLabels={"聊聊","听故事","冷笑话","打打气","名言","玩一玩"};
+    readonly List<Button> homeLinks=new List<Button>();
+    StackPanel homePage;
+    DockPanel homeFooter;
+    TextBlock storyLabel,placeLabel;
+    Button pendingButton,storyButton;
+    Canvas helpMap;
+    void OpenHomeLink(string id){
+        if(id=="play")GoToPage("play");
+        else if(pendingTalk&&(id=="talk.chat"||id=="talk.story"))GoToPage("waiting");
+        else if(id=="talk.story"&&currentStory==null)GoToPage("story");
+        else ExecuteCard(id);
     }
+    Button FooterKey(string id,string text,double width,string color,Action action){
+        var label=LabelOf(text,12,id=="cancel"?"#9B432B":HubInk,true);
+        label.HorizontalAlignment=HorizontalAlignment.Center;
+        var button=Surface(label,text,action,width,32,color);button.Tag=id;return button;
+    }
+    void BuildHome(){
+        homePage=new StackPanel();
+        var primary=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Rows=1};
+        var choicesGrid=new System.Windows.Controls.Primitives.UniformGrid{Columns=4,Rows=1,Margin=new Thickness(0,7,0,0)};
+        homePage.Children.Add(primary);homePage.Children.Add(choicesGrid);
+        for(int i=0;i<homeIds.Length;i++){
+            string id=homeIds[i],text=homeLabels[i];bool wide=i<2;
+            var block=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+            var drawing=Geometry.Parse(marks[i]);drawing.Freeze();
+            var icon=new System.Windows.Shapes.Path{Data=drawing,Width=24,Height=24,
+                Stroke=B(i==0?"#9BF6DD":i==3?"#BA5163":i==1?HubAccent:HubSub),
+                StrokeThickness=1.65,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round};
+            var t=LabelOf(text,wide?13:12,i==0?"#FFFFFF":HubInk,true);
+            t.Margin=new Thickness(0,5,0,0);t.HorizontalAlignment=HorizontalAlignment.Center;
+            if(i==1)storyLabel=t;
+            block.Children.Add(icon);block.Children.Add(t);
+            var button=Surface(block,text,()=>OpenHomeLink(id),wide?128:61,wide?72:62,
+                i==0?"#12585D":i==1?"#E1F5EF":HubSoft,i==0);
+            button.Tag=id;homeLinks.Add(button);
+            (wide?primary:choicesGrid).Children.Add(button);
+        }
+        homeFooter=new DockPanel{Margin=new Thickness(4,13,3,0),LastChildFill=false};
+        homePage.Children.Add(homeFooter);
+        foreach(var k in new[]{"settings","tools"}){
+            string key=k;
+            var b=FooterKey(key,key=="tools"?"工具":"设置",50,HubSoft,()=>GoToPage(key));
+            DockPanel.SetDock(b,Dock.Right);b.Margin=new Thickness(6,0,0,0);
+            homeFooter.Children.Add(b);homeLinks.Add(b);
+        }
+        pendingButton=FooterKey("cancel","停止等待",84,"#FFECE5",()=>{StopWaiting();ShowHub("home");});
+        storyButton=FooterKey("story","换新故事",84,HubSoft,()=>GoToPage("story"));
+        placeLabel=LabelOf("",12,HubAccent);
+        homeFooter.Children.Add(placeLabel);homeFooter.Children.Add(pendingButton);homeFooter.Children.Add(storyButton);
+    }
+    void Home(){
+        if(homePage==null)BuildHome();
+        string story=writingStory?"构思中…":currentStory==null?(StoryOnline?"新故事":"故事 · 未开启"):readingStory==currentStory?"续听 "+readingPage+"/"+Pages:"听故事";
+        storyLabel.Text=story;
+        homeLinks[1].ToolTip=story;
+        System.Windows.Automation.AutomationProperties.SetName(homeLinks[1],story);
+        foreach(var b in homeLinks)cards.Add((string)b.Tag,b);
+        bool more=!pendingTalk&&currentStory!=null;
+        placeLabel.Text=localMode?"本机陪伴":"跟随 Codex";
+        placeLabel.Visibility=more||pendingTalk?Visibility.Collapsed:Visibility.Visible;
+        pendingButton.Visibility=pendingTalk?Visibility.Visible:Visibility.Collapsed;
+        storyButton.Visibility=more?Visibility.Visible:Visibility.Collapsed;
+        if(pendingTalk)cards.Add("cancel",pendingButton);
+        if(more)cards.Add("story",storyButton);
+        Mount(homePage);
+    }
+    static readonly Dictionary<string,string> titles=new Dictionary<string,string>{
+        {"home","今天想做什么？"},{"mode","陪伴状态"},{"play","玩一玩"},{"menu","快捷菜单"},
+        {"boardError","目标画板"},{"settings","设置"},{"looks","外观与工具栏"},{"games","互动与声音"},{"tools","工具"},{"authors","名言 · 选人物"},
+        {"help","怎么玩"},{"poses","全部动作"},{"level","自发动作频率"},{"story","新的故事"},{"waiting","稍等一下"},{"status","运行状态"},{"recovery","恢复玩法设置"},{"exit","退出鲸鱼娘？"}};
     void RenderHub(string key,double offset){
         if(sheet=="authors"&&key!="authors")ResumeCaption();
         if(key=="authors")vanish.Stop();
-        tray.Hide();commands=Catalog();cards.Clear();sheet=key;
-        var titles=new Dictionary<string,string>{{"home","今天想做什么？"},{"mode","陪伴状态"},{"play","玩一玩"},{"menu","快捷菜单"},
-            {"boardError","目标画板"},{"settings","设置"},{"looks","外观与工具栏"},{"games","互动与声音"},{"tools","工具"},{"authors","名言 · 选人物"},
-            {"help","怎么玩"},{"poses","全部动作"},{"level","自发动作频率"},{"story","新的故事"},{"waiting","稍等一下"},{"status","运行状态"},{"recovery","恢复玩法设置"},{"exit","退出鲸鱼娘？"}};
-        deck=new StackPanel{Width=268};
-        var header=new Grid{Height=36,Margin=new Thickness(0,0,0,6)};
-        if(visits.Count>0){
-            var arrow=LabelOf("‹",24,"#326087");arrow.HorizontalAlignment=HorizontalAlignment.Center;
-            var prev=Tile("back",arrow,"返回",BackPage,32,32,"#EAF3FD");
-            prev.HorizontalAlignment=HorizontalAlignment.Left;header.Children.Add(prev);
-        }
-        var title=LabelOf(titles[key],15.5,"#17385B",true);title.Margin=new Thickness(header.Children.Count==0?4:41,0,0,0);
-        header.Children.Add(title);
-        var cross=LabelOf("×",18,"#466A8C");cross.HorizontalAlignment=HorizontalAlignment.Center;
-        var close=Tile("close",cross,"收起",HideHub,32,32,"#EAF3FD");close.HorizontalAlignment=HorizontalAlignment.Right;
-        header.Children.Add(close);
+        if(tray.IsVisible)tray.Hide();
+        commands=null;cards.Clear();sheet=key;
+        BeginPage(titles[key]);
         switch(key){
         case "menu":
             Row("wall.next","换一张壁纸",()=>ExecuteCard("wall.next"),"↻");
@@ -201,7 +211,7 @@ internal sealed partial class Whale {
             }else{Explain("没有等待中的回复。");Row("home","回到陪我",()=>ShowHub("home"));}
             break;
         case "story":
-            Explain(StoryOnline?"新故事由 DeepSeek 联网创作，可能产生 API 费用。翻页和续听都在本机完成。":"故事还没开启。你可以在搭话设置里开启在线服务并配置密钥。新故事会联网，可能产生 API 费用。");
+            Explain(StoryOnline?"新故事由 DeepSeek 联网创作，可能产生 API 费用。翻页和续听都在本机完成。":"在「搭话与隐私」开启联网并填写密钥。生成新故事可能产生 API 费用。");
             if(StoryOnline){string cmd=currentStory==null?"talk.story":"talk.new";Row("write","开始写新故事",()=>ExecuteCard(cmd),"联网",true);}
             else Row("talk.options","搭话与隐私",()=>ExecuteCard("talk.options"));
             break;
@@ -209,7 +219,7 @@ internal sealed partial class Whale {
             Row("normal","正常",()=>SetMode(0),Muted?"恢复陪伴":"当前",!Muted);
             Row("quiet","安静一小时",()=>SetMode(1),Muted?"重新计时":"可手动点播",Muted);
             Row("focus","专注",()=>SetMode(2),"保留语音提示和恢复");
-            Explain("安静时暂停主动搭话、自发动画和声音，仍可点播。专注时只留语音提示和恢复按钮，故事页码会保留。");break;
+            Explain("安静时暂停主动搭话、动画和声音，仍可点播。专注时只留语音和恢复按钮，保留故事进度。");break;
         case "play":
             if(!playful)Row("core.play","互动已关闭",()=>ExecuteCard("core.play",true),"点击开启",true);
             else{
@@ -228,6 +238,7 @@ internal sealed partial class Whale {
             }break;
         case "help":
             if(!localMode)Explain("跟随时请用「全部动作」点播。关闭「外观与工具栏」中的跟随后，可以直接对鲸鱼娘使用手势。");
+            if(helpMap==null){
             var map=new Canvas{Width=268,Height=156};
             Put(map,new Image{Source=art.Still(false),Width=140,Height=152},0,2);
             for(int j=0;j<3;j++){
@@ -236,7 +247,9 @@ internal sealed partial class Whale {
                 Put(map,new System.Windows.Shapes.Line{X1=0,X2=66,Y1=0,Y2=0,Stroke=B("#239B9E"),StrokeThickness=1.4},75,spot);
                 Put(map,LabelOf(new[]{"头顶 · 横抚","领结 · 听故事","围裙 · 变成鱼"}[j],12,"#234E74",true),146,spot-9);
             }
-            deck.Children.Add(map);
+            helpMap=map;
+            }
+            Mount(helpMap);
             Explain("左键拖动角色。右键轻拽呆毛会回弹，继续上拉就能提起她。\n右键按住围裙，等箭头亮起再横向甩出。原地松开就取消。");break;
         case "authors":
             Row("talk.random","全部随机",()=>ExecuteCard("talk.random"),quoteAuthor==null?"当前":"90 条",quoteAuthor==null);
@@ -263,9 +276,9 @@ internal sealed partial class Whale {
         case "looks":
             Pref("core.top");Pref("core.light");Pref("core.follow");
             Pref("ui.wallpaper");Pref("ui.pin");
-            Explain("点工具栏右端的双箭头，展开后可换壁纸、收藏原图。右键点工具栏可打开收藏夹。");
-            Explain("本机陪伴支持拖动和右键互动。开启跟随后，工具栏按 Codex 角色的位置移动。角色关闭时自动回到本机。");
-            Explain("先点输入框，再点麦克风开始微信语音输入，再点一次结束。桌宠运行时会自动收起微信输入法悬浮状态栏。");break;
+            Explain("双箭头展开工具栏，可换图或收藏原图。右键菜单能打开收藏夹。");
+            Explain("本机支持拖动和右键互动。跟随 Codex 角色时，角色关闭会自动切回本机。");
+            Explain("先点输入框，再点麦克风开始或结束微信语音输入。桌宠运行时会收起输入法悬浮栏。");break;
         case "games":
             Pref("core.play");Pref("fun.sound");LinkPage("level","自发动作频率",new[]{"关闭","自然","活泼","整活"}[fun.Level]);
             foreach(var e in modules.All){
@@ -276,21 +289,7 @@ internal sealed partial class Whale {
             for(int j=0;j<4;j++)Pref("level."+j,new[]{"关闭","自然","活泼","整活"}[j]);
             Explain("这里只调整自发动作。主动搭话在「搭话与隐私」中单独设置。");break;
         }
-        var stack=new StackPanel();stack.Children.Add(header);
-        deck.Measure(new Size(268,double.PositiveInfinity));
-        double height=Math.Min(470,deck.DesiredSize.Height);
-        var scroll=hubScroll=new ScrollViewer{MaxHeight=height,Content=deck};
-        ScrollStyle(scroll);stack.Children.Add(scroll);
-        // Width reserves a thumb even when only the compact viewport needs it.
-        double width=314;
-        var skin=new Border{Background=new LinearGradientBrush(B("#FFFFFF").Color,B("#F3F8FF").Color,90),
-            BorderBrush=B("#95BEDC"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(18),
-            Padding=new Thickness(14,11,14,12),Child=stack};
-        hub.Content=skin;
-        FitPopup(hub,skin,scroll,width,Math.Ceiling(height)+68,67);
-        if(!HubOpen)hub.Show();
-        hub.UpdateLayout();
-        if(offset>0){scroll.ScrollToVerticalOffset(offset);hub.UpdateLayout();}
+        EndPage(offset);
         if(top)SetWindowPos(new WindowInteropHelper(hub).Handle,new IntPtr(-1),0,0,0,0,0x13);
     }
 }

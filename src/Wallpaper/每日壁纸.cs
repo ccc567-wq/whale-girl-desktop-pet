@@ -5,12 +5,13 @@ using System.Linq;
 using System.Net;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using System.Globalization;
 using System.Reflection;
 
-[assembly:AssemblyVersion("3.0.1.0")]
-[assembly:AssemblyFileVersion("3.0.1.0")]
+[assembly:AssemblyVersion("3.1.0.0")]
+[assembly:AssemblyFileVersion("3.1.0.0")]
 [assembly:AssemblyProduct("鲸鱼娘每日壁纸")]
 [assembly:AssemblyDescription("收藏推荐与静态风景轮换")]
 internal static partial class Daily {
@@ -23,6 +24,7 @@ internal static partial class Daily {
     const string SourceFile="来源.tsv",HistoryFile="历史.tsv";
     static readonly string[] Kinds={"未来科技","真实奇景","幻想世界"};
     static readonly Dictionary<string,Source> Sources=new Dictionary<string,Source>(StringComparer.OrdinalIgnoreCase);
+    static readonly HashSet<string> usedIds=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     static readonly List<HistoryEntry> History=new List<HistoryEntry>();
     static readonly List<string> Unchanged=new List<string>();
     static bool Banned(string id){return id=="4lkjql"||id=="po51w9";}
@@ -34,7 +36,7 @@ internal static partial class Daily {
         int n=0;for(int j=0;j<64;j++)if(x[j]!=y[j])n++;return n;
     }
     static bool Used(string id){
-        return Banned(id)||Sources.ContainsKey(id)||History.Any(h=>h.Id==id)||File.Exists(ImageFile(id));
+        return Banned(id)||Sources.ContainsKey(id)||usedIds.Contains(id)||File.Exists(ImageFile(id));
     }
     static bool Rejected(Feature f){
         return Poster(f.Hash)||History.Any(h=>Distance(h.Hash,f.Hash)<6);
@@ -103,11 +105,11 @@ internal static partial class Daily {
         Ensure(DataRoot);Ensure("图库");Ensure("收藏");
         NetworkTime.Reset();Requests=0;
         Settings=Options.Read();
-        Sources.Clear();History.Clear();Unchanged.Clear();
+        Sources.Clear();History.Clear();usedIds.Clear();Unchanged.Clear();
         foreach(string s in ReadRows(SourceFile)){var src=Source.Parse(s);if(src!=null)Sources[src.Id]=src;}
         foreach(string s in ReadRows(HistoryFile)){
             Unchanged.Add(s);
-            var h=HistoryEntry.Parse(s);if(h!=null)History.Add(h);
+            var h=HistoryEntry.Parse(s);if(h!=null){History.Add(h);usedIds.Add(h.Id);}
         }
     }
     static string Today {get{return DateTime.Now.AddHours(-6).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);}}
@@ -120,19 +122,23 @@ internal static partial class Daily {
             !Ordinary(ImageFile(id)))return null;
         return id;
     }
-    static byte[] Verified(Source src){
-        byte[] bytes=LocalBytes(ImageFile(src.Id));
-        if(!String.IsNullOrEmpty(src.Sha)&&src.Sha!=Digest(bytes))throw new InvalidDataException("图片发生变化");
-        Header(bytes,true);return bytes;
+    static string CheckedHash(Source src,string digest){
+        if(!String.IsNullOrEmpty(src.Sha)&&src.Sha!=digest)throw new InvalidDataException("图片发生变化");
+        return digest;
+    }
+    static byte[] Verified(Source src,out string digest){
+        var bytes=LocalBytes(ImageFile(src.Id));
+        digest=CheckedHash(src,Digest(bytes));
+        Header(bytes,true);
+        return bytes;
     }
     static int Favorite(string id){
         if(id==null)return 5;
-        var bytes=Verified(Sources[id]);
+        string hash;var bytes=Verified(Sources[id],out hash);
         string dest=Path.Combine("收藏",id+".jpg");
-        string hash=Digest(bytes);
         foreach(string file in Directory.EnumerateFiles("收藏").Where(IsJpegName)){
             if(!Ordinary(file)||new FileInfo(file).Length!=bytes.Length)continue;
-            if(Digest(LocalBytes(file))==hash)return 6;
+            if(FileDigest(file)==hash)return 6;
         }
         if(File.Exists(dest))dest=Path.Combine("收藏",id+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmssfff")+".jpg");
         SaveImage(dest,bytes);
@@ -175,18 +181,87 @@ internal static partial class Daily {
         return Math.Max(-.24,Math.Min(.24,f.Clarity))+
             (f.K==k?(weight==0?.55:.12):0)+weight*taste.Match(f)+(match?(explore?.06:.15):0);
     }
-    static List<Pick> Pool(Taste taste,int k,int goal,bool explore,string current){
-        var picks=new List<Pick>();
-        foreach(var src in Sources.Values){
-            CheckStopped();
-            if(src.Id==current||History.Any(h=>h.Id==src.Id)||!Ordinary(ImageFile(src.Id)))continue;
+    // Each request owns its result slot. Parallel workers only read the two
+    // caches. The controller merges results in source order after they all join.
+    sealed class ImageRead {
+        internal readonly string Path;
+        internal readonly Source Src;
+        internal Feature Result;
+        internal Exception Error;
+        internal ImageRead(string path,Source source=null){Path=path;Src=source;}
+        internal void Read(Dictionary<string,Feature> cache){
             try{
-                var bytes=Verified(src);var f=Describe(bytes);
-                f.Digest=Digest(bytes);f.K=src.K;f.Bits=src.Bits;
-                if(Rejected(f)||taste.Digests.Contains(f.Digest))continue;
-                double repeat=History.Count>0&&History.Last().K==src.K?.11:0;
-                picks.Add(new Pick{Src=src,F=f,Score=Rank(f,taste,k,goal,explore)-repeat});
-            }catch(Exception e){Note("忽略无法校验的图库文件 "+Issue(e));}
+                CheckStopped();
+                using(var file=OpenJpeg(Path)){
+                    string hash=Digest(file);
+                    if(Src!=null)CheckedHash(Src,hash);
+                    Feature found;
+                    if(!cache.TryGetValue(hash,out found)){
+                        CheckStopped();
+                        found=DescribeStream(file,Src!=null);
+                        found.Digest=hash;
+                    }
+                    Result=found;
+                }
+            }catch(OperationCanceledException){throw;}
+            catch(Exception e){Error=e;}
+        }
+    }
+    // Yield only after both workers join. The caller can update the cache
+    // between chunks and a long sequence of bad files retains at most 32 errors.
+    static IEnumerable<ImageRead> ReadBatch(IEnumerable<ImageRead> jobs,Dictionary<string,Feature> cache){
+        var batch=new List<ImageRead>(32);
+        var options=new ParallelOptions{MaxDegreeOfParallelism=2,CancellationToken=Cancellation};
+        using(var input=jobs.GetEnumerator()){
+            while(true){
+                CheckStopped();
+                batch.Clear();
+                while(batch.Count<32&&input.MoveNext())batch.Add(input.Current);
+                if(batch.Count==0)yield break;
+                if(batch.Count==1||Environment.ProcessorCount<2){
+                    foreach(var job in batch)job.Read(cache);
+                }else Parallel.For(0,batch.Count,options,i=>batch[i].Read(cache));
+                foreach(var job in batch)yield return job;
+            }
+        }
+    }
+    // The command mutex serializes cache updates. Never retain image bytes.
+    // Only local detail depends on screen size and the companion's position.
+    static class Scenes {
+        static int width,height;
+        static double x,y;
+        const int Limit=96;
+        static readonly Queue<string> order=new Queue<string>();
+        static readonly Dictionary<string,Feature> data=new Dictionary<string,Feature>(StringComparer.Ordinal);
+        internal static Dictionary<string,Feature> Current(){
+            if(width!=W||height!=H||x!=X||y!=Y){
+                data.Clear();order.Clear();width=W;height=H;x=X;y=Y;
+            }
+            return data;
+        }
+        internal static void Remember(Feature f){
+            var cache=Current();
+            if(cache.ContainsKey(f.Digest))return;
+            if(cache.Count>=Limit)cache.Remove(order.Dequeue());
+            cache.Add(f.Digest,f);order.Enqueue(f.Digest);
+        }
+    }
+    static bool Available(Source src,string current){
+        return !String.Equals(src.Id,current,StringComparison.OrdinalIgnoreCase)&&!usedIds.Contains(src.Id)&&Ordinary(ImageFile(src.Id));
+    }
+    static List<Pick> Pool(Taste taste,int k,int goal,bool explore,string current){
+        var jobs=Sources.Values.Where(src=>Available(src,current))
+            .Select(src=>new ImageRead(ImageFile(src.Id),src));
+        var picks=new List<Pick>();
+        foreach(var job in ReadBatch(jobs,Scenes.Current())){
+            CheckStopped();
+            if(job.Error!=null){Note("忽略无法校验的图库文件 "+Issue(job.Error));continue;}
+            var src=job.Src;
+            Scenes.Remember(job.Result);
+            var f=job.Result.ForSource(src.Id,src);
+            if(Rejected(f)||taste.Digests.Contains(f.Digest))continue;
+            double repeat=History.Count>0&&History.Last().K==src.K?.11:0;
+            picks.Add(new Pick{Src=src,F=f,Score=Rank(f,taste,k,goal,explore)-repeat});
         }
         return picks.OrderByDescending(p=>p.Score).ToList();
     }
@@ -194,9 +269,12 @@ internal static partial class Daily {
         internal Options Prefs;
         internal Taste Taste;
         internal Idea Idea;
-        internal string Current,Caption,SourceName,NextHint,Status;
-        internal byte[] Cover;
+        internal string Current,NextHint,Status;
+#if PANEL
+        internal string Caption,SourceName;
+        internal System.Windows.Media.Imaging.BitmapSource Cover;
         internal bool Saved;
+#endif
         internal int Stock;
     }
     static Snapshot View(Taste taste,Idea selected,string message){
@@ -206,22 +284,24 @@ internal static partial class Daily {
         int topic=model.Intent(k,History.Count,History.Count%5==4);
         FollowCurrent(model,id,ref k,ref topic);
         var info=new Snapshot{Prefs=Settings.Copy(),Taste=taste,Current=id,Status=message,
-            Stock=Sources.Values.Count(src=>src.Id!=id&&!History.Any(h=>h.Id==src.Id)&&Ordinary(ImageFile(src.Id))),
+            Stock=Sources.Values.Count(src=>Available(src,id)),
             NextHint=Topics[topic].Name,Idea=selected};
         if(Settings.Steam&&Settings.Online&&info.Idea==null){
             info.Idea=Rotate(CachedIdeas(),taste,k,null);
         }
+#if PANEL
         if(id!=null){
             Source s=Sources[id];
             info.Caption=Labels(s.Bits,2);if(info.Caption=="")info.Caption=Kinds[s.K];
             info.SourceName=s.Url.StartsWith(BingBase+"/",StringComparison.Ordinal)?"Bing":"Wallhaven";
             try{
-                var bytes=Verified(s);
-                string hash=Digest(bytes);
-                info.Cover=Thumbnail(ImageFile(id),hash);
+                string hash;
+                info.Cover=PreviewImage(s,out hash);
                 info.Saved=taste.Digests.Contains(hash);
-            }catch(Exception){info.Status="当前图片未通过校验，已停用预览。";info.Current=null;}
+            }catch(OperationCanceledException){throw;}
+            catch(Exception){info.Status="当前图片未通过校验，已停用预览。";info.Current=null;}
         }
+#endif
         return info;
     }
     static int Fill(Taste model,int k,int topic,bool steamOnly,int count){
@@ -257,21 +337,24 @@ internal static partial class Daily {
         if(CurrentId()!=before)return 2;
         string file=Path.GetFullPath(ImageFile(chosen.Src.Id));
         using(var held=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
-            if(Digest(Verified(chosen.Src))!=chosen.F.Digest)throw new InvalidDataException();
+            // A candidate was decoded from these exact bytes. Recheck the locked file before SPI.
+            if(!Ordinary(file)||held.Length<128||held.Length>MaxFile||
+               CheckedHash(chosen.Src,Digest(held))!=chosen.F.Digest)throw new InvalidDataException();
+            if(CurrentId()!=before)return 2;
             CheckStopped();
             Apply(file);
         }
         string row=date+"\t"+chosen.Src.K+"\t"+chosen.Src.Id+"\t"+chosen.F.Hash;
         try{SaveRows(HistoryFile,Unchanged.Concat(new[]{row}));}
         catch(Exception){Note("壁纸已换，历史记录未能写入");return 9;}
-        History.Add(HistoryEntry.Parse(row));
+        History.Add(HistoryEntry.Parse(row));usedIds.Add(chosen.Src.Id);
         Note("已应用 "+Kinds[chosen.Src.K]+" "+chosen.Src.Id);
         // Only prune files from the managed gallery. Favorites are independent.
         foreach(var h in History.Take(Math.Max(0,History.Count-14))){
             if(!Sources.ContainsKey(h.Id)||h.Id==chosen.Src.Id||h.Id==before||!Ordinary(ImageFile(h.Id)))continue;
             try{
                 var src=Sources[h.Id];
-                if(!String.IsNullOrEmpty(src.Sha)&&src.Sha==Digest(LocalBytes(ImageFile(h.Id))))File.Delete(ImageFile(h.Id));
+                if(!String.IsNullOrEmpty(src.Sha)&&src.Sha==FileDigest(ImageFile(h.Id)))File.Delete(ImageFile(h.Id));
             }catch(Exception){Note("旧图库清理跳过");}
         }
         return 0;
@@ -312,6 +395,7 @@ internal static partial class Daily {
                 string current=CurrentId();
                 int n=0;
                 if(mode=="favorite")n=expected!=null&&!String.Equals(current,expected,StringComparison.OrdinalIgnoreCase)?11:Favorite(current);
+                if(n==0&&(mode=="favorite"||mode=="settings"))Cancellation=CancellationToken.None;
                 var taste=ReadTaste();
                 var model=Settings.Learn?taste:new Taste();
                 int k=NextStyle(model,false);
@@ -320,7 +404,8 @@ internal static partial class Daily {
                 if(mode=="prepare"){
                     // Separate transaction: failure, cancellation or a different
                     // desktop must never roll back a completed favorite.
-                    if(!Settings.Learn||!Settings.Online||String.IsNullOrEmpty(expected)||!model.Changed)return 3;
+                    if(!Settings.Learn||!Settings.Online||String.IsNullOrEmpty(expected)||!model.Changed||
+                        !String.Equals(current,expected,StringComparison.OrdinalIgnoreCase))return 3;
                     topic=model.FreshTopic(expected,ref k,topic);
                     Note("收藏后备选 "+Topics[topic].Name);
                     int found=Fill(model,k,topic,true,1);
@@ -366,7 +451,13 @@ internal static partial class Daily {
                         n=String.Equals(originalDesktop,ReadDesktop(),StringComparison.OrdinalIgnoreCase)?SetImage(chosen,date,manual,current):2;
                     }
                 }
-                if(wantView)result=View(taste,idea,Message(mode,n));
+                // Once a file or the desktop has changed, render the committed
+                // result. A late cancellation must not report "unchanged".
+                if(wantView){
+                    if(n==9||n==0&&(mode=="favorite"||mode=="next"||mode=="similar"||mode=="settings"))
+                        Cancellation=CancellationToken.None;
+                    result=View(taste,idea,Message(mode,n));
+                }
                 else if(mode=="check"||mode=="profile")Note("可用收藏 "+taste.Count+" 方向 "+taste.Summary+" 色调 "+taste.Visual);
                 return n;
             }catch(OperationCanceledException){return 10;}

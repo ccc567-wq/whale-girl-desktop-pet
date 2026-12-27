@@ -10,5 +10,5 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyFileVersion(Whale.Version)]
 
 internal sealed partial class Whale {
-    internal const string Version="2.2.1.0";
+    internal const string Version="2.3.0.0";
 }

@@ -27,7 +27,9 @@ internal sealed partial class Whale {
         var a=new DoubleAnimation(from,to,TimeSpan.FromSeconds(seconds)){
             AutoReverse=reverse,RepeatBehavior=RepeatBehavior.Forever,BeginTime=TimeSpan.FromSeconds(delay),
             EasingFunction=reverse?new SineEase{EasingMode=EasingMode.EaseInOut}:null};
-        Timeline.SetDesiredFrameRate(a,24);
+        // At peak speed the 15 DIP drift moves < 0.7 DIP per step.
+        // Only this decorative loop is capped. Input and poses keep their own clocks.
+        Timeline.SetDesiredFrameRate(a,16);
         if(target is UIElement)((UIElement)target).BeginAnimation(property,a);
         else ((TranslateTransform)target).BeginAnimation(property,a);
     }
@@ -57,6 +59,7 @@ internal sealed partial class Whale {
             var drop=new Canvas{Width=24,Height=24,Opacity=.12};
             Put(water,drop,new[]{13d,147,157}[i],new[]{100d,46,124}[i]);
             var glow=new RadialGradientBrush(B(i==1?"#88FFDF98":"#7776DFFF").Color,B("#006BBFFF").Color);
+            glow.Freeze();
             Put(drop,new Shape.Ellipse{Width=24,Height=24,Fill=glow},0,0);
             if(i==1)Put(drop,new Shape.Path{Data=Geometry.Parse("M6,0 Q6.5,5.5 11,6 Q6.5,6.5 6,12 Q5.5,6.5 1,6 Q5.5,5.5 6,0 Z"),Fill=B(color)},6,6);
             else{

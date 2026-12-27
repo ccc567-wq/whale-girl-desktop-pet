@@ -112,17 +112,40 @@ internal sealed partial class Whale {
     DesktopLayout SpeechLayout(){
         var area=MapDesktop(false);
         Window open=HubOpen?hub:tray.IsVisible?tray:null;
-        if(open!=null&&open.ActualHeight>0)area.Bubble=new Rect(open.Left,open.Top,open.ActualWidth,open.ActualHeight);
+        if(open!=null&&open.ActualHeight>0){
+            area.Bubble=new Rect(open.Left,open.Top,open.ActualWidth,open.ActualHeight);
+            if(open==hub&&hubFrame!=null&&hubFrame.IsArrangeValid){
+                var visible=hubFrame.TransformToAncestor(hub).TransformBounds(new Rect(hubFrame.RenderSize));
+                visible.Offset(hub.Left,hub.Top);
+                area.Bubble=visible;
+            }
+        }
         return area;
     }
     void FitPopup(Window popup,Border frame,ScrollViewer scroller,double width,double height,double chrome){
-        var bounds=MapDesktop(true).Popup(width,height);
+        var map=MapDesktop(true);
+        var bounds=map.Popup(width,height);
         double scale=bounds.Width/width;
         if(Math.Abs(popup.Width-bounds.Width)>.01)popup.Width=bounds.Width;
         var t=frame.LayoutTransform as ScaleTransform;
         if(t==null||Math.Abs(t.ScaleX-scale)>.001)frame.LayoutTransform=new ScaleTransform(scale,scale);
         frame.Width=width;
         scroller.MaxHeight=Math.Max(44,Math.Floor(bounds.Height/scale-chrome));
+        if(popup==hub){
+            // A layered window reallocates its backing surface on every resize.
+            // Keep the same surface only when the unused rows are completely
+            // clear of the pet, toolbar, speech bubble, board and screen edges.
+            double full=Math.Ceiling(538*scale);
+            var align=VerticalAlignment.Top;
+            if(full>bounds.Height){
+                var up=new Rect(bounds.Left,bounds.Bottom-full,bounds.Width,full);
+                var down=new Rect(bounds.Left,bounds.Top,bounds.Width,full);
+                if(map.Work.Contains(up)&&map.Free(up)){bounds=up;align=VerticalAlignment.Bottom;}
+                else if(map.Work.Contains(down)&&map.Free(down))bounds=down;
+            }
+            frame.VerticalAlignment=align;
+            if(double.IsNaN(popup.Height)||Math.Abs(popup.Height-bounds.Height)>.01)popup.Height=bounds.Height;
+        }
         MoveTo(popup,bounds.Left,bounds.Top);
     }
 }

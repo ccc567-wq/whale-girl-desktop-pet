@@ -62,9 +62,11 @@ internal sealed partial class Whale {
         if(tray.IsVisible&&(changed||stateChanged||force))RenderInbox();
     }
     static string CountLabel(int n){return n>99?"99+":n==0?"":n.ToString();}
+    static readonly ControlTemplate plainSkin=new ControlTemplate(typeof(Button)){
+        VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))};
     Button Plain(object inner,string name,Action act){
         var b=new Button{Content=inner,Focusable=false,BorderThickness=new Thickness(0),Padding=new Thickness(0),
-            Cursor=Cursors.Hand,Template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))}};
+            Cursor=Cursors.Hand,Template=plainSkin};
         System.Windows.Automation.AutomationProperties.SetName(b,name);
         b.Click+=delegate(object sender,RoutedEventArgs e){e.Handled=true;act();};return b;
     }
@@ -73,7 +75,7 @@ internal sealed partial class Whale {
         Txt(icon,"消息",21,7,12,ink,26,false,true);
         Glyph(icon,"M1,11 Q3,10 3,6 C3,0 11,0 11,6 Q11,10 13,11 Z M6,13 Q7,15 8,13 M7,0 L7,1",3,9,amber);
         badge=Txt(icon,"",47,8,10.5,amber,24,false,true);badge.TextAlignment=TextAlignment.Center;
-        bell=Surface(icon,"最近对话",ToggleInbox,72,32,"#233B5A",true);bell.ToolTip="查看最近 20 条对话";
+        bell=Surface(icon,"最近对话",ToggleInbox,72,32,"#0013273A",true);bell.ToolTip="查看最近 20 条对话";
         row.Children.Add(bell);
         var all=new StackPanel();
         var header=new Canvas{Width=286,Height=38};
@@ -95,7 +97,7 @@ internal sealed partial class Whale {
         tray=new Window{Title="鲸鱼娘最近对话",Width=304,SizeToContent=SizeToContent.Height,Topmost=top,
             FontFamily=new FontFamily("Microsoft YaHei UI"),WindowStyle=WindowStyle.None,AllowsTransparency=true,ShowActivated=false,
             ShowInTaskbar=false,ResizeMode=ResizeMode.NoResize,Background=Brushes.Transparent,UseLayoutRounding=true,
-            Content=new Border{Background=B("#FC162943"),BorderBrush=B("#99A9CEFA"),BorderThickness=new Thickness(1),
+            Content=new Border{Background=B("#FC132739"),BorderBrush=B("#99799DAD"),BorderThickness=new Thickness(1),
             Padding=new Thickness(8),CornerRadius=new CornerRadius(16),Child=all}};
         tray.Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs e){if(!ending&&!closed){e.Cancel=true;tray.Hide();}};
         tray.Deactivated+=delegate{if(!testing&&!bell.IsMouseOver&&tray.IsVisible)tray.Hide();};
@@ -131,8 +133,8 @@ internal sealed partial class Whale {
             Txt(c,item.title,10,5,13,ink,250,false,true);
             Txt(c,item.unread?"● 未读":"已读",10,28,11,item.unread?mint:muted,119);
             Txt(c,item.time,146,28,11,muted,112,true);
-            var edge=new Border{Background=B("#213756"),CornerRadius=new CornerRadius(9),Child=c,Margin=new Thickness(0,0,0,3),ToolTip=item.title};
-            edge.MouseEnter+=delegate{edge.Background=B("#365681");};edge.MouseLeave+=delegate{edge.Background=B("#213756");};
+            var edge=new Border{Background=B("#20374A"),CornerRadius=new CornerRadius(9),Child=c,Margin=new Thickness(0,0,0,3),ToolTip=item.title};
+            edge.MouseEnter+=delegate{edge.Background=B("#315467");};edge.MouseLeave+=delegate{edge.Background=B("#20374A");};
             entries.Children.Add(Plain(edge,item.title,delegate{
                 if(testing){routed=item.Url;return;}
                 try{using(var p=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(item.Url){UseShellExecute=true})){}tray.Hide();}

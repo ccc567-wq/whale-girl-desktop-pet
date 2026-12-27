@@ -127,7 +127,7 @@ internal sealed partial class Whale {
         }
     }
     void Logic(){
-        ApplySilence();DismissOutside();emotion.Decay();RetrySettings();
+        ApplySilence();DismissOutside();emotion.Decay();RetrySettings();art.TrimPrefetch(Slot.Time());
         if(emotion.Bond!=fun.Bond){fun.Bond=emotion.Bond;dirtyFun=true;}
         if(dirtyFun&&!dragging&&Now>=saveAt){saveAt=Now+12000;SaveFun();}
         if(!active||!playful)return;

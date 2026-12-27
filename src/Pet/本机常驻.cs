@@ -44,6 +44,7 @@ internal sealed partial class Whale {
         localPet=new Window{Title="鲸鱼娘本机陪伴",Content=group,WindowStyle=WindowStyle.None,AllowsTransparency=true,
             Background=Brushes.Transparent,Topmost=top,ShowActivated=false,ShowInTaskbar=false,Focusable=false,
             WindowStartupLocation=WindowStartupLocation.Manual,ResizeMode=ResizeMode.NoResize};
+        localPet.MouseEnter+=delegate{if(!Silent&&playful)art.PrepareInteraction();};
         localPet.SourceInitialized+=delegate{
             var h=new WindowInteropHelper(localPet).Handle;
             SetStyle(h,-20,ReadStyle(h,-20)|0x08000080);

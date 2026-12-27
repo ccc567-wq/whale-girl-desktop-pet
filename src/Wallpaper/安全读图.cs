@@ -6,6 +6,9 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Drawing.Drawing2D;
 using System.Diagnostics;
+#if PANEL
+using System.Windows.Media.Imaging;
+#endif
 using System.Security.Cryptography;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -23,7 +26,9 @@ internal static partial class Daily {
         if(!SafeDir(dir))throw new IOException("目录不允许重定向");
     }
     static bool Ordinary(string file){
-        return File.Exists(file)&&(File.GetAttributes(file)&(FileAttributes.ReparsePoint|FileAttributes.Directory))==0;
+        try{return File.Exists(file)&&(File.GetAttributes(file)&(FileAttributes.ReparsePoint|FileAttributes.Directory))==0;}
+        catch(IOException){return false;}
+        catch(UnauthorizedAccessException){return false;}
     }
     static string[] ReadRows(string file){
         if(!File.Exists(file))return new string[0];
@@ -59,7 +64,13 @@ internal static partial class Daily {
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
     static string Digest(byte[] bytes){
-        using(var alg=SHA256.Create())return BitConverter.ToString(alg.ComputeHash(bytes)).Replace("-","");
+        using(var alg=new SHA256Cng())return BitConverter.ToString(alg.ComputeHash(bytes)).Replace("-","");
+    }
+    static string Digest(Stream input){
+        using(var alg=new SHA256Cng())return BitConverter.ToString(alg.ComputeHash(input)).Replace("-","");
+    }
+    static string FileDigest(string path){
+        using(var stream=OpenJpeg(path))return Digest(stream);
     }
     static bool ValidId(string id){
         return !String.IsNullOrEmpty(id)&&Regex.IsMatch(id,@"\A[A-Za-z0-9]{1,96}\z")&&
@@ -73,49 +84,102 @@ internal static partial class Daily {
         string ext=Path.GetExtension(file);
         return String.Equals(ext,".jpg",StringComparison.OrdinalIgnoreCase)||String.Equals(ext,".jpeg",StringComparison.OrdinalIgnoreCase);
     }
-    static byte[] LocalBytes(string file){
-        if(!Ordinary(file)||!IsJpegName(file))
-            throw new InvalidDataException("仅支持普通 JPG 文件");
-        using(var fs=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
-            if(fs.Length>MaxFile||fs.Length<128)throw new InvalidDataException("图片长度异常");
-            var bytes=new byte[(int)fs.Length];
-            for(int n=0;n<bytes.Length;){
-                int read=fs.Read(bytes,n,bytes.Length-n);
-                if(read<=0)throw new EndOfStreamException();
-                n+=read;
-            }
-            return bytes;
+    static FileStream OpenJpeg(string file){
+        if(!Ordinary(file)||!IsJpegName(file))throw new InvalidDataException("仅支持普通 JPG 文件");
+        var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read,65536,FileOptions.SequentialScan);
+        try{
+            if(stream.Length<128||stream.Length>MaxFile)throw new InvalidDataException("图片长度异常");
+            return stream;
+        }catch{stream.Dispose();throw;}
+    }
+    static byte[] ReadImage(FileStream stream){
+        stream.Position=0;
+        var bytes=new byte[checked((int)stream.Length)];
+        for(int n=0;n<bytes.Length;){
+            int read=stream.Read(bytes,n,bytes.Length-n);
+            if(read<=0)throw new EndOfStreamException();
+            n+=read;
         }
+        return bytes;
+    }
+    static byte[] LocalBytes(string file){
+        using(var stream=OpenJpeg(file))return ReadImage(stream);
     }
     // Reject oversized dimensions before allocating a decoder surface. Only
     // 8-bit gray/RGB baseline or progressive JPEG, with EOI at the exact end.
+    // Use one marker parser for existing files and incoming data. File validation
+    // holds the same non-writable handle as hashing and decoding. Keep a 32 KiB
+    // window even for progressive JPEGs with multiple scans and split markers.
+    sealed class JpegReader {
+        readonly Stream source;
+        readonly byte[] buffer=new byte[32768];
+        int begin,end;
+        internal JpegReader(Stream source){this.source=source;}
+        bool Fill(){
+            if(begin<end)return true;
+            CheckStopped();
+            begin=0;end=source.Read(buffer,0,buffer.Length);
+            return end!=0;
+        }
+        internal int Read(){
+            if(!Fill())throw new InvalidDataException("JPEG 数据不完整");
+            return buffer[begin++];
+        }
+        internal int Word(){return (Read()<<8)|Read();}
+        internal void Skip(int n){
+            while(n>0){
+                if(!Fill())throw new InvalidDataException("JPEG 段长度异常");
+                int part=Math.Min(n,end-begin);begin+=part;n-=part;
+            }
+        }
+        internal bool AtEnd{get{return !Fill();}}
+        internal int Marker(bool scan){
+            if(scan){
+                while(Fill()){
+                    int i=Array.IndexOf(buffer,(byte)255,begin,end-begin);
+                    if(i>=0){begin=i;break;}
+                    begin=end;
+                }
+            }
+            if(Read()!=255)return -1;
+            int tag;do{tag=Read();}while(tag==255);
+            return tag;
+        }
+    }
     static Size Header(byte[] b,bool wallpaper){
-        if(b==null||b.Length<128||b.Length>MaxFile||b[0]!=255||b[1]!=216)throw new InvalidDataException("不是 JPEG");
-        int p=2,w=0,h=0,segments=0;bool inScan=false,hasScan=false;
-        while(p<b.Length){
-            if(inScan){p=Array.IndexOf(b,(byte)255,p);if(p<0)break;}
-            if(b[p++]!=255)break;
-            while(p<b.Length&&b[p]==255)p++;
-            if(p==b.Length)break;
-            int tag=b[p++];
+        if(b==null)throw new InvalidDataException("不是 JPEG");
+        using(var stream=new MemoryStream(b,false))return Dimensions(stream,wallpaper);
+    }
+    static Size Dimensions(Stream stream,bool wallpaper){
+        if(stream.Length<128||stream.Length>MaxFile)throw new InvalidDataException("图片长度异常");
+        stream.Position=0;
+        var input=new JpegReader(stream);
+        if(input.Word()!=0xffd8)throw new InvalidDataException("不是 JPEG");
+        int w=0,h=0,segments=0;bool inScan=false,hasScan=false;
+        while(!input.AtEnd){
+            int tag=input.Marker(inScan);
+            if(tag<0)break;
             if(inScan&&(tag==0||(tag>=208&&tag<=215)))continue;
             inScan=false;
             if(tag==217){
-                if(!hasScan||p!=b.Length)break;
+                if(!hasScan||!input.AtEnd)break;
                 if(wallpaper&&(w<2560||h<1440||w/(double)h<1.43||w/(double)h>2.02))break;
                 return new Size(w,h);
             }
-            if(p+2>b.Length||++segments>2048)break;
-            int n=256*b[p]+b[p+1];if(n<2||p+n>b.Length)break;
+            if(++segments>2048)break;
+            int n=input.Word()-2;
+            if(n<0)break;
             if(tag==192||tag==194){
-                if(w!=0||n<11||b[p+2]!=8||(b[p+7]!=1&&b[p+7]!=3)||n!=8+3*b[p+7])break;
-                h=256*b[p+3]+b[p+4];w=256*b[p+5]+b[p+6];
+                if(w!=0||n<9||input.Read()!=8)break;
+                h=input.Word();w=input.Word();int channels=input.Read();
+                if((channels!=1&&channels!=3)||n!=6+3*channels)break;
                 if(w<32||h<32||w>10000||h>8000||(long)w*h>36000000)break;
+                n-=6;
             }else if(tag==218){
-                if(w==0||n<8)break;
+                if(w==0||n<6)break;
                 hasScan=inScan=true;
             }else if(!(tag==196||tag==219||tag==221||tag==254||(tag>=224&&tag<=239)))break;
-            p+=n;
+            input.Skip(n);
         }
         throw new InvalidDataException("JPEG 结构、尺寸或尾部不符合要求");
     }
@@ -131,28 +195,62 @@ internal static partial class Daily {
         }catch{canvas.Dispose();throw;}
     }
     static T Decode<T>(byte[] bytes,bool wall,Func<Image,T> use){
-        Size expected=Header(bytes,wall);
-        using(var stream=new MemoryStream(bytes,false))
+        using(var stream=new MemoryStream(bytes,false))return DecodeChecked(stream,Dimensions(stream,wall),use);
+    }
+    static T DecodeChecked<T>(Stream stream,Size expected,Func<Image,T> use){
+        stream.Position=0;
         using(var image=Image.FromStream(stream,false,true)){
             if(image.RawFormat.Guid!=ImageFormat.Jpeg.Guid||image.Size!=expected)throw new InvalidDataException("解码结果不一致");
             return use(image);
         }
     }
-    static Feature Describe(byte[] bytes){
-        return Decode(bytes,false,delegate(Image image){
-            double tw=Math.Min(96,96d*W*image.Height/H/image.Width);
-            double th=Math.Min(60,60d*H*image.Width/W/image.Height);
-            using(var b=Resize(image,96,60))return Feature.Of(b,48+(X-.5)*tw,30+(Y-.5)*th,tw,th);
-        });
+    // Limit native decoder memory. Two ordinary 4K images can overlap, but
+    // a larger image must have the decoder to itself. Never wait inside GDI+.
+    static readonly System.Threading.ReaderWriterLockSlim decodeGate=new System.Threading.ReaderWriterLockSlim();
+    static Feature Describe(byte[] bytes,bool wallpaper=false){
+        using(var stream=new MemoryStream(bytes,false))return DescribeStream(stream,wallpaper);
     }
-    static byte[] Thumbnail(string path,string sha){
-        byte[] bytes=LocalBytes(path);
-        if(!String.IsNullOrEmpty(sha)&&Digest(bytes)!=sha)throw new InvalidDataException("缩略图校验失败");
-        return Decode(bytes,false,delegate(Image image){
-            using(var b=Resize(image,1120,Math.Max(1,Math.Min(1024,1120*image.Height/image.Width))))
-            using(var ms=new MemoryStream()){b.Save(ms,ImageFormat.Png);return ms.ToArray();}
-        });
+    static Feature DescribeStream(Stream stream,bool wallpaper){
+        var size=Dimensions(stream,wallpaper);
+        bool large=(long)size.Width*size.Height>10000000;
+        if(large)decodeGate.EnterWriteLock();else decodeGate.EnterReadLock();
+        try{
+            CheckStopped();
+            return DecodeChecked(stream,size,delegate(Image image){
+                double tw=Math.Min(96,96d*W*image.Height/H/image.Width);
+                double th=Math.Min(60,60d*H*image.Width/W/image.Height);
+                using(var b=Resize(image,96,60))return Feature.Of(b,48+(X-.5)*tw,30+(Y-.5)*th,tw,th);
+            });
+        }finally{
+            if(large)decodeGate.ExitWriteLock();else decodeGate.ExitReadLock();
+        }
     }
+#if PANEL
+    // The WIC decoder downsamples directly. Hold the same read-only handle from
+    // the digest through decoding. Never keep the original file open in WPF.
+    static string coverKey;
+    static BitmapSource coverImage;
+    static BitmapSource PreviewImage(Source source,out string hash){
+        using(var file=OpenJpeg(ImageFile(source.Id))){
+            hash=CheckedHash(source,Digest(file));
+            if(hash==coverKey&&coverImage!=null)return coverImage;
+            var size=Dimensions(file,true);
+            CheckStopped();
+            file.Position=0;
+            var bitmap=new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption=BitmapCacheOption.OnLoad;
+            bitmap.CreateOptions=BitmapCreateOptions.IgnoreColorProfile;
+            bitmap.DecodePixelWidth=1120;
+            bitmap.StreamSource=file;
+            bitmap.EndInit();bitmap.Freeze();
+            if(bitmap.PixelWidth!=1120||Math.Abs(bitmap.PixelHeight-1120.0*size.Height/size.Width)>1.01)
+                throw new InvalidDataException("缩略图尺寸不符");
+            coverKey=hash;coverImage=bitmap;
+            return bitmap;
+        }
+    }
+#endif
     // Network bytes are never used as wallpaper. Decode only after a local
     // antimalware check. Repaint in RGB and re-encode to drop all original metadata.
     static byte[] Normalize(byte[] bytes){

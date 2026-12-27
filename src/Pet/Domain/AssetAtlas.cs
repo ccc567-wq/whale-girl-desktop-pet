@@ -12,14 +12,17 @@ internal sealed partial class Whale {
     static class AtlasTransform{
         static readonly MatrixTransform[] transforms=new MatrixTransform[96];
         static int cursor=-1;
-        static AtlasTransform(){for(int j=0;j<transforms.Length;j++)transforms[j]=new MatrixTransform();}
         public static void Begin(){cursor=0;}
         public static void End(){cursor=-1;}
         public static int Suspend(){int before=cursor;cursor=-1;return before;}
         public static void Resume(int before){cursor=before;}
         static MatrixTransform Next(Matrix m){
             if(cursor<0||cursor>=transforms.Length){var fixedTransform=new MatrixTransform(m);fixedTransform.Freeze();return fixedTransform;}
-            var t=transforms[cursor++];if(t.Matrix!=m)t.Matrix=m;return t;
+            int index=cursor++;
+            var t=transforms[index];
+            if(t==null)return transforms[index]=new MatrixTransform(m);
+            if(t.Matrix!=m)t.Matrix=m;
+            return t;
         }
         public static MatrixTransform Translate(double x,double y){Matrix m=Matrix.Identity;m.Translate(x,y);return Next(m);}
         public static MatrixTransform Rotate(double a,double x=0,double y=0){Matrix m=Matrix.Identity;m.RotateAt(a,x,y);return Next(m);}
@@ -48,29 +51,30 @@ internal sealed partial class Whale {
         static readonly Brush asset17=B("#FFB942");
         static readonly Pen asset18=new Pen(Brushes.White,2);
         static readonly Geometry[] mouths=new Geometry[153],pages=new Geometry[41];
-        static Scene(){
-            for(int i=0;i<mouths.Length;i++){
-                double a=(i/9)/16d,r=i%9/8d,w=1.18+a*(2.18-.93*r),h=.7+a*(1.43+.46*r);
-                var s=new StreamGeometry();
-                using(var g=s.Open()){
-                    g.BeginFigure(new Point(-w,-h*.34),true,true);
-                    g.BezierTo(new Point(-w,-h*1.1),new Point(w,-h*1.1),new Point(w,-h*.34),true,true);
-                    g.BezierTo(new Point(.87*w,h*1.42),new Point(-.87*w,h*1.42),new Point(-w,-h*.34),true,true);
-                }
-                s.Freeze();mouths[i]=s;
+        static Scene(){FreezeFields(null,typeof(Scene));}
+        // These finite, frozen shapes are only needed while speaking or reading.
+        static Geometry Mouth(int i){
+            if(mouths[i]!=null)return mouths[i];
+            double a=(i/9)/16d,r=i%9/8d,w=1.18+a*(2.18-.93*r),h=.7+a*(1.43+.46*r);
+            var s=new StreamGeometry();
+            using(var g=s.Open()){
+                g.BeginFigure(new Point(-w,-h*.34),true,true);
+                g.BezierTo(new Point(-w,-h*1.1),new Point(w,-h*1.1),new Point(w,-h*.34),true,true);
+                g.BezierTo(new Point(.87*w,h*1.42),new Point(-.87*w,h*1.42),new Point(-w,-h*.34),true,true);
             }
-            for(int i=0;i<pages.Length;i++){
-                double x=33*Math.Cos(Math.PI*i/40),y=-6-17*Math.Sin(Math.PI*i/40);
-                var g=new StreamGeometry();
-                using(var p=g.Open()){
-                    p.BeginFigure(new Point(0,3),true,true);
-                    p.QuadraticBezierTo(new Point(x*.65,y-6),new Point(x,y),true,true);
-                    p.LineTo(new Point(x*.95,y+24),true,true);
-                    p.QuadraticBezierTo(new Point(x*.6,y+22),new Point(0,31),true,true);
-                }
-                g.Freeze();pages[i]=g;
+            s.Freeze();return mouths[i]=s;
+        }
+        static Geometry Leaf(int i){
+            if(pages[i]!=null)return pages[i];
+            double x=33*Math.Cos(Math.PI*i/40),y=-6-17*Math.Sin(Math.PI*i/40);
+            var g=new StreamGeometry();
+            using(var p=g.Open()){
+                p.BeginFigure(new Point(0,3),true,true);
+                p.QuadraticBezierTo(new Point(x*.65,y-6),new Point(x,y),true,true);
+                p.LineTo(new Point(x*.95,y+24),true,true);
+                p.QuadraticBezierTo(new Point(x*.6,y+22),new Point(0,31),true,true);
             }
-            FreezeFields(null,typeof(Scene));
+            g.Freeze();return pages[i]=g;
         }
         static void FreezeFields(object instance,Type type){
             var flags=System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic|

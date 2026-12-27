@@ -36,6 +36,7 @@ internal static class WallpaperService {
             case 5:return "当前壁纸不在每日壁纸图库里，无法收藏。";
             case 6:return "这张已经收藏过了。";
             case 7:return "壁纸安全检查未通过，已停止下载。";
+            case 9:return "壁纸已换好，未能写入历史记录。";
             case 10:return "已取消操作。";
             case 11:return "桌面刚刚变更，请确认当前壁纸后再收藏。";
             default:return save?"收藏未完成，请检查收藏夹。":"换图未完成，请稍后再试。";

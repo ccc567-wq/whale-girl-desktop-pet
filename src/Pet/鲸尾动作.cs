@@ -180,13 +180,17 @@ internal sealed partial class Whale {
             try{return hands[j]=RenderCel(313,292,delegate(DrawingContext d){TypeFrame(d,seat,j);});}
             finally{AtlasTransform.Resume(previous);}
         }
-        void PrepareHome(){
-            for(int i=0;i<2;i++){
-                int j=i;
-                homeCels[i]=RenderCel(192,208,delegate(DrawingContext d){
-                    Tail(d,j==0?0:.3,false,0);d.DrawImage(frames[21+j],new Rect(0,0,192,208));Tail(d,j==0?0:.3,false,0,true);
+        BitmapSource BakeStill(int j){
+            // Keep transforms independent from the reusable live scene.
+            int previous=AtlasTransform.Suspend();
+            try{
+                return RenderCel(192,208,delegate(DrawingContext d){
+                    double t=j==0?0:.3;
+                    Tail(d,t,false,0);
+                    d.DrawImage(frames[21+j],new Rect(0,0,192,208));
+                    Tail(d,t,false,0,true);
                 });
-            }
+            }finally{AtlasTransform.Resume(previous);}
         }
         public int Stroke {get{return (int)(age*rig.Speed/40)%24;}}
         static readonly Geometry speedStar=PathOf("M-3,-4 L-2,-14 L2,-6 L10,-10 L7,-2 L15,1 L6,4 L7,11 L0,6 L-8,12 L-5,3 L-13,-1Z");

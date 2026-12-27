@@ -53,7 +53,7 @@ internal sealed partial class Whale {
         label=LabelOf(save?"收藏":"换壁纸",12,ink,true);label.Margin=new Thickness(4,0,0,0);
         strip.Children.Add(label);
         return Surface(strip,save?SaveTip:NextTip,()=>ExecuteCard(save?"wall.favorite":"wall.next"),save?57:69,32,
-            save?"#433655":"#214863",true);
+            "#0013273A",true);
     }
     void AddWallpaperKeys(StackPanel row){
         nextWallKey=WallpaperKey(false,out nextWallLabel);saveWallKey=WallpaperKey(true,out saveWallLabel);
@@ -126,9 +126,9 @@ internal sealed partial class Whale {
             finally{delay.Cancel();wallpaperPending=false;}
         }
         if(ending||closed||Dispatcher.HasShutdownStarted)return;
-        if(favorite)savedAfter=Now+600;else{wallAfter=Now+750;if(code==0)savedAfter=0;}
+        if(favorite)savedAfter=Now+600;else{wallAfter=Now+750;if(code==0||code==9)savedAfter=0;}
         bool ok=code==0||code==6;
-        string tag=ok?(favorite?"已存":"已切换"):code==2?"忙碌":code==3?"无新图":favorite?"未存":"未更换";
+        string tag=ok?(favorite?"已存":"已切换"):code==9?"已换图":code==2?"忙碌":code==3?"无新图":favorite?"未存":"未更换";
         WallStatus(favorite,tag,message,ok?WallPhase.Success:WallPhase.Failed);
         wallFeedback.Start();NotifyUser(message);
     }

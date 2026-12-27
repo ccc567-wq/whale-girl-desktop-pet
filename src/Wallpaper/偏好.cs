@@ -69,26 +69,47 @@ internal static partial class Daily {
         public double L,S,Detail,LocalDetail;
         public readonly double[] Hue=new double[14],Space=new double[12];
         public readonly int[] Swatch=new int[5];
+        internal Feature ForSource(string id,Source source){
+            // Arrays are read-only once extraction is complete. Do not let a
+            // different source with identical bytes mutate an earlier Pick.
+            var result=(Feature)MemberwiseClone();
+            result.Id=id;
+            result.K=source==null?-1:source.K;
+            result.Bits=source==null?0:source.Bits;
+            return result;
+        }
         public static Feature Of(Bitmap b,double tx,double ty,double tw,double th) {
             var f=new Feature();var hash=new StringBuilder();
-            double[,] values=new double[60,96];
+            // Lock once instead of making 5,760 native calls. Preserve GDI+ RGB
+            // conversion and the exact scan order of the original features.
+            var pixels=new byte[96*60*3];
+            var data=b.LockBits(new Rectangle(0,0,96,60),System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                                System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+            try{
+                for(int y=0;y<60;y++)System.Runtime.InteropServices.Marshal.Copy(
+                    IntPtr.Add(data.Scan0,y*data.Stride),pixels,y*288,288);
+            }finally{b.UnlockBits(data);}
+            var values=new double[96];
+            double left=0;
             var bins=new Dictionary<int,long[]>();int center=0;
             for(int j=0;j<60;j++)for(int i=0;i<96;i++){
-                Color c=b.GetPixel(i,j);
+                int offset=3*(j*96+i);
+                Color c=Color.FromArgb(pixels[offset+2],pixels[offset+1],pixels[offset]);
                 double l=c.GetBrightness(),s=c.GetSaturation();
                 int hue=s<.14||l<.055||l>.945?(l<.5?12:13):((int)((c.GetHue()+15)/30)%12);
                 f.Hue[hue]++;
                 f.Space[(j/20)*4+i/24]+=l/480;
-                f.L+=l;f.S+=s;values[j,i]=l;
+                f.L+=l;f.S+=s;
                 int bin=hue*5+Math.Min(4,(int)(l*5));
                 long[] rgb;
                 if(!bins.TryGetValue(bin,out rgb))bins[bin]=rgb=new long[4];
                 rgb[0]++;rgb[1]+=c.R;rgb[2]+=c.G;rgb[3]+=c.B;
-                double d=Math.Abs(l-values[j,Math.Max(i-1,0)])+Math.Abs(l-values[Math.Max(0,j-1),i]);
+                double d=(i==0?0:Math.Abs(l-left))+(j==0?0:Math.Abs(l-values[i]));
+                left=values[i]=l;
+                if(j<56&&j%7==3&&i%12==11)hash.Append(values[i-5]>l?'1':'0');
                 f.Detail+=d;
                 if(Math.Abs(i-tx)<.145*tw&&Math.Abs(j-ty)<.20*th){center++;f.LocalDetail+=d;}
             }
-            for(int j=3;j<56;j+=7)for(int i=6;i<96;i+=12)hash.Append(values[j,i]>values[j,i+5]?'1':'0');
             f.Hash=hash.ToString(); f.L/=5760; f.S/=5760; f.Detail/=5760; f.LocalDetail/=Math.Max(1,center);
             for(int i=0;i<f.Hue.Length;i++)f.Hue[i]/=5760;
             int index=0;
@@ -238,22 +259,24 @@ internal static partial class Daily {
             var f=Feature.Parse(line);
             if(f!=null)cache[f.Digest]=f;
         }catch(FormatException){}catch(OverflowException){}
-        foreach(string file in Directory.EnumerateFiles("收藏").Where(IsJpegName)
-                .OrderByDescending(f=>Sources.ContainsKey(Path.GetFileNameWithoutExtension(f))).ThenByDescending(File.GetLastWriteTimeUtc)){
+        var jobs=Directory.EnumerateFiles("收藏").Where(IsJpegName)
+            .OrderByDescending(f=>Sources.ContainsKey(Path.GetFileNameWithoutExtension(f))).ThenByDescending(File.GetLastWriteTimeUtc)
+            .Select(path=>new ImageRead(path));
+        foreach(var job in ReadBatch(jobs,cache)){
             CheckStopped();
+            if(job.Error!=null){pref.Unreadable++;continue;}
+            string file=job.Path,digest=job.Result.Digest;
+            if(pref.Digests.Contains(digest)){pref.Duplicates++;continue;}
+            cache[digest]=job.Result;
             try{
-                byte[] bytes=LocalBytes(file);
-                string digest=Digest(bytes);Feature f;
-                if(pref.Digests.Contains(digest)){pref.Duplicates++;continue;}
-                if(!cache.TryGetValue(digest,out f)){f=Describe(bytes);f.Digest=digest;}
                 string id=Path.GetFileNameWithoutExtension(file);
                 if(!ValidId(id))id=Regex.Replace(id,@"-\d{8}-\d{9}$","");
                 Source src;
                 if(!Sources.TryGetValue(id,out src)||(src.Sha!=null&&src.Sha!=digest))src=Sources.Values.FirstOrDefault(t=>t.Sha==digest);
-                if(src!=null&&src.Sha==null&&Ordinary(ImageFile(src.Id))&&Digest(LocalBytes(ImageFile(src.Id)))!=digest)src=null;
-                f.Id=id;f.K=src==null?-1:src.K;f.Bits=src==null?0:src.Bits;
-                pref.Add(f);
-            }catch(Exception){pref.Unreadable++;}
+                if(src!=null&&src.Sha==null&&Ordinary(ImageFile(src.Id))&&FileDigest(ImageFile(src.Id))!=digest)src=null;
+                pref.Add(job.Result.ForSource(id,src));
+            }catch(OperationCanceledException){throw;}
+            catch(Exception){pref.Unreadable++;}
         }
         try{
             SaveRows(Data("特征-v1.tsv"),pref.Samples.Select(f=>f.Serialize()));

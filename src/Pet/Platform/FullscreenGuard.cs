@@ -26,7 +26,6 @@ internal sealed partial class Whale {
             if(!sleepyEyes.IsEnabled&&!inWater)sleepyEyes.Start();
         }
         if(!bar.IsVisible)bar.Show();
-        if(!Silent&&playful)art.PrepareInteraction();
     }
     bool Silent {get{return fullscreen||fun.Focus;}}
     // QUNS_APP (7) can be a normal window. Check the physical display,

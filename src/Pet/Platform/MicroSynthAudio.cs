@@ -11,11 +11,17 @@ internal sealed partial class Whale {
     sealed class MicroSynthAudio:IDisposable{
         [System.Runtime.InteropServices.DllImport("winmm.dll",ExactSpelling=true)]
         static extern bool PlaySoundW(IntPtr sound,IntPtr module,uint flags);
-        public readonly List<byte[]> Waves=new List<byte[]>();
+        readonly List<byte[]> waves=new List<byte[]>();
+#if VERIFY
+        public List<byte[]> Waves{get{Prepare();return waves;}}
+#endif
         readonly List<System.Runtime.InteropServices.GCHandle> pins=new List<System.Runtime.InteropServices.GCHandle>();
         int note;
-        bool playing;
-        public MicroSynthAudio(){
+        bool playing,disposed;
+        // Most users have sound disabled. Do not pin a bank of sample buffers
+        // during startup. The UI dispatcher owns creation, playback and disposal.
+        void Prepare(){
+            if(disposed||waves.Count!=0)return;
             foreach(double hz in new[]{523.25,587.33,659.26,783.99,880,1046.5})Build(0,hz,58);
             Build(1,880,86);Build(2,155,62);Build(3,440,90);Build(4,720,48);
         }
@@ -33,8 +39,7 @@ internal sealed partial class Whale {
                         Math.Sin(x*(1+(id==0?.29:-.32)*t));
                     w.Write((short)(10500*wave*Math.Min(1,t*34)*Math.Exp(-3*t)*(1-t)));
                 }
-                byte[] bytes=s.ToArray();Waves.Add(bytes);
-                pins.Add(System.Runtime.InteropServices.GCHandle.Alloc(bytes,System.Runtime.InteropServices.GCHandleType.Pinned));
+                waves.Add(s.ToArray());
             }
         }
         #if VERIFY
@@ -42,14 +47,21 @@ internal sealed partial class Whale {
         public bool Accepted{get{return Calls>0;}}
 #endif
         public void Play(int id){
+            if(disposed)return;
+            Prepare();
 #if VERIFY
             Calls++;note=(note+1)%6;
 #else
-            if(pins.Count>0)playing=PlaySoundW(pins[id==0?note++%6:id+5].AddrOfPinnedObject(),IntPtr.Zero,7);
+            while(pins.Count<waves.Count)pins.Add(System.Runtime.InteropServices.GCHandle.Alloc(
+                waves[pins.Count],System.Runtime.InteropServices.GCHandleType.Pinned));
+            playing=PlaySoundW(pins[id==0?note++%6:id+5].AddrOfPinnedObject(),IntPtr.Zero,7)||playing;
 #endif
         }
         public void Stop(){if(playing)PlaySoundW(IntPtr.Zero,IntPtr.Zero,0);playing=false;}
-        public void Dispose(){Stop();foreach(var p in pins)p.Free();pins.Clear();}
+        public void Dispose(){
+            if(disposed)return;
+            disposed=true;Stop();foreach(var p in pins)p.Free();pins.Clear();waves.Clear();
+        }
     }
     readonly MicroSynthAudio audio=new MicroSynthAudio();
     void Sound(int id){if(!Silent&&!Muted&&fun.Sound&&!closed)audio.Play(id);}

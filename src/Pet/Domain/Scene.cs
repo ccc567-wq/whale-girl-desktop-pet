@@ -41,23 +41,14 @@ internal sealed partial class Whale {
         public Scene(){
             PrepareAtlas();Width=192;Height=208;IsHitTestVisible=false;
             var still=Load("speaker.png");
-            frames[21]=new CroppedBitmap(still,new Int32Rect(0,0,192,208));
-            frames[22]=new CroppedBitmap(still,new Int32Rect(384,0,192,208));
-            var wave=Load("wave.png");
-            frames[27]=new CroppedBitmap(wave,new Int32Rect(192,0,192,208));
-            frames[28]=new CroppedBitmap(wave,new Int32Rect(384,0,192,208));
-            frames[29]=new CroppedBitmap(still,new Int32Rect(576,0,192,208));
-            frames[21].Freeze();frames[22].Freeze();for(int j=27;j<=29;j++)frames[j].Freeze();
-            var jump=Load("jump.png");
-            for(int j=0;j<4;j++){
-                frames[23+j]=new CroppedBitmap(jump,new Int32Rect(192*j,0,192,208));frames[23+j].Freeze();
-            }
+            Slice(still,21,0);Slice(still,22,2);Slice(still,29,3);
             RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
-            PrepareHome();
-            rim.Freeze();shine.Freeze();sea.Freeze();heart.Freeze();
         }
-        // Only the small idle / speaking / jump cels are needed at startup.
-        // A sheet is decoded once on first use and is shared by subsequent frames.
+        void Slice(BitmapSource sheet,int frame,int column){
+            var cel=new CroppedBitmap(sheet,new Int32Rect(column*192,0,192,208));
+            cel.Freeze();frames[frame]=cel;
+        }
+        // Idle, blink and speech share one sheet. Jump and wave are optional.
         BitmapSource ball;
         public BitmapSource Ball{get{
             if(ball==null)ball=Reduce(Cel(16),124);
@@ -67,7 +58,13 @@ internal sealed partial class Whale {
             if(frames[index]!=null)return frames[index];
             if(index==16)frames[16]=TakeSheet("fish.png");
             else if(index<16)PreparePoses();
-            else PrepareResults();
+            else if(index<21)PrepareResults();
+            else if(index>=23&&index<=26){
+                var jump=Load("jump.png");
+                for(int j=0;j<4;j++)Slice(jump,23+j,j);
+            }else if(index==27||index==28){
+                var wave=Load("wave.png");Slice(wave,27,1);Slice(wave,28,2);
+            }else throw new ArgumentOutOfRangeException("index");
             return frames[index];
         }
         void PreparePoses(){
@@ -103,7 +100,10 @@ internal sealed partial class Whale {
             }
             var bmp=BitmapSource.Create(width,height,96,96,PixelFormats.Pbgra32,null,dst,4*width);bmp.Freeze();return bmp;
         }
-        public BitmapSource Still(bool shut){return homeCels[shut?1:0];}
+        public BitmapSource Still(bool shut){
+            int index=shut?1:0;
+            return homeCels[index]??(homeCels[index]=BakeStill(index));
+        }
         public int Frame(){
             if(rig.Stunned)return 8;
             if(rig.Guard&&pose==Pose.Pat)return rig.GuardLeft>460?9:29;

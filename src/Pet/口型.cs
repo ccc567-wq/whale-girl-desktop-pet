@@ -44,7 +44,7 @@ internal sealed partial class Whale {
             dc.DrawLine(goldEdge,new Point(0,4),new Point(0,34));
             if(turn>0&&turn<1){
                 dc.PushOpacity(Math.Sin(turn*Math.PI));
-                dc.DrawGeometry(leaf,goldEdge,pages[(int)Math.Round(turn*40)]);dc.Pop();
+                dc.DrawGeometry(leaf,goldEdge,Leaf((int)Math.Round(turn*40)));dc.Pop();
             }
             dc.Pop();
         }
@@ -60,7 +60,7 @@ internal sealed partial class Whale {
             if(opening<.045||talkingCel==28)return;
             double a=opening;
             dc.PushTransform(AtlasTransform.Translate(blink?95.4:talkingCel==27?96:96.2,blink?101.3:talkingCel==27?99.2:99.35));
-            dc.DrawGeometry(mouthFill,lipEdge,mouths[Math.Max(0,Math.Min(16,(int)Math.Round(a*16)))*9+Math.Max(0,Math.Min(8,(int)Math.Round(roundness*8)))]);
+            dc.DrawGeometry(mouthFill,lipEdge,Mouth(Math.Max(0,Math.Min(16,(int)Math.Round(a*16)))*9+Math.Max(0,Math.Min(8,(int)Math.Round(roundness*8)))));
             dc.Pop();
         }
     }
@@ -237,6 +237,7 @@ internal sealed partial class Whale {
     bool awaitingCaption;
     void AwaitCaption(bool waiting){
         awaitingCaption=waiting;
+        if(voiceCanvas==null)return;
         voiceCanvas.Opacity=waiting?.78:1;
         voiceCanvas.Cursor=waiting?System.Windows.Input.Cursors.AppStarting:
             captionTheme==null?System.Windows.Input.Cursors.Arrow:System.Windows.Input.Cursors.Hand;
@@ -321,6 +322,7 @@ internal sealed partial class Whale {
     void Say(string line,string theme=null,bool aside=false){
         if(Silent)return;
         if(!active||closed||string.IsNullOrEmpty(line))return;
+        EnsureCaption();
         // Non-final pages already have a valid resume cursor. Preserve it on failed replacement.
         if(theme!="故事"&&captionTheme=="故事"&&speech.IsVisible&&currentStory==null)ReopenPage();
         ShowReplies(null);
@@ -354,7 +356,13 @@ internal sealed partial class Whale {
         lips.Start();ResumeCaption();
     }
     void BuildCaption(){
-        words=new TextBlock{FontSize=14.5,FontFamily=new FontFamily("Microsoft YaHei UI"),Foreground=B("#17385B"),
+        speech=new Window{Title="鲸鱼娘悄悄话",ShowActivated=false,ShowInTaskbar=false,
+            WindowStyle=WindowStyle.None,AllowsTransparency=true,ResizeMode=ResizeMode.NoResize,Background=Brushes.Transparent,
+            Focusable=false,WindowStartupLocation=WindowStartupLocation.Manual};
+    }
+    void EnsureCaption(){
+        if(voiceCanvas!=null)return;
+        words=new TextBlock{FontSize=14.5,FontFamily=uiFont,Foreground=B("#17385B"),
             LineHeight=22,TextWrapping=TextWrapping.Wrap,LineStackingStrategy=LineStackingStrategy.BlockLineHeight};
         voiceCanvas=new Canvas();
         balloon=new System.Windows.Shapes.Path{Fill=new LinearGradientBrush(B("#FFFFFF").Color,B("#F2FAFF").Color,90),
@@ -379,9 +387,7 @@ internal sealed partial class Whale {
                     VerticalAlignment=VerticalAlignment.Center}};
             voiceCanvas.Children.Add(shortButtons[i]);
         }
-        speech=new Window{Title="鲸鱼娘悄悄话",ShowActivated=false,ShowInTaskbar=false,
-            WindowStyle=WindowStyle.None,AllowsTransparency=true,ResizeMode=ResizeMode.NoResize,Background=Brushes.Transparent,
-            Focusable=false,WindowStartupLocation=WindowStartupLocation.Manual,Content=voiceCanvas};
+        speech.Content=voiceCanvas;
         voiceCanvas.MouseEnter+=delegate{if(captionTheme!=null)vanish.Stop();};
         voiceCanvas.MouseLeave+=delegate{if(captionTheme!=null)ResumeCaption();};
         speech.IsVisibleChanged+=delegate{if(!speech.IsVisible){vanish.Stop();if(armedCaption!=0){armedCaption=0;if(GetCapture()==new WindowInteropHelper(speech).Handle)ReleaseCapture();}}};
